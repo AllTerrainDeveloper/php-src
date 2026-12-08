@@ -1,0 +1,8 @@
+php-interp, empty script     median   7.42 ms   min   7.04 ms
+php-opcache, empty script    median   8.82 ms   min   7.96 ms
+php-tracing, empty script    median   8.63 ms   min   8.18 ms
+php-function, empty script   median   8.72 ms   min   8.23 ms
+php-interp, sum n=1          median   7.40 ms   min   7.14 ms
+php-function, sum n=1        median   8.77 ms   min   8.40 ms
+php-function, mandel n=1     median   8.83 ms   min   8.54 ms
+c, sum n=1                   median   3.91 ms   min   3.72 ms

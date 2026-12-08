@@ -1455,6 +1455,120 @@ ZEND_API zend_never_inline ZEND_COLD void zend_verify_return_error(const zend_fu
 	zend_string_release(func_name);
 }
 
+/* Native execution proof of concept: a typed local received a value of the wrong
+ * type. opline is the ZEND_VERIFY_LOCAL_TYPE opcode. */
+ZEND_API zend_never_inline ZEND_COLD void zend_verify_local_type_error(
+		const zend_op_array *op_array, const zend_op *opline, const char *given_type)
+{
+	const zend_string *name = op_array->vars[EX_VAR_TO_NUM(opline->op1.var)];
+	const char *declared = opline->extended_value == MAY_BE_LONG ? "int"
+		: (opline->extended_value == MAY_BE_DOUBLE ? "float" : "bool");
+
+	if (opline->extended_value == MAY_BE_LONG && strcmp(given_type, "float") == 0) {
+		zend_type_error("Cannot assign float to local variable $%s of type int"
+			" (integer overflow or float result)", ZSTR_VAL(name));
+	} else {
+		zend_type_error("Cannot assign %s to local variable $%s of type %s",
+			given_type, ZSTR_VAL(name), declared);
+	}
+}
+
+static const char *zend_native_array_type_name(uint32_t mask)
+{
+	return mask == MAY_BE_LONG ? "int" : (mask == MAY_BE_DOUBLE ? "float" : "bool");
+}
+
+static bool zend_native_array_value_ok(uint32_t mask, const zval *value)
+{
+	if (mask == MAY_BE_DOUBLE) {
+		return Z_TYPE_P(value) == IS_DOUBLE || Z_TYPE_P(value) == IS_LONG;
+	}
+	return ((1u << Z_TYPE_P(value)) & mask) != 0;
+}
+
+/* Native execution proof of concept: ZEND_NATIVE_ARRAY_INIT. Allocates the raw
+ * element buffer of a typed array ("int $a[size] = fill;") and stores it in the
+ * local variable as a string that only the typed array opcodes can reach. */
+ZEND_API zend_never_inline void zend_native_array_init(
+		const zend_op_array *op_array, const zend_op *opline, zval *var, zval *size, zval *fill)
+{
+	const zend_string *name = op_array->vars[EX_VAR_TO_NUM(opline->op1.var)];
+	uint32_t mask = opline->extended_value;
+	size_t width = mask == MAY_BE_BOOL ? 1 : sizeof(zend_long);
+	zend_string *data;
+	zend_long n;
+
+	ZVAL_DEREF(size);
+	ZVAL_DEREF(fill);
+	if (Z_TYPE_P(size) != IS_LONG) {
+		zend_type_error("Typed array $%s size must be of type int, %s given",
+			ZSTR_VAL(name), zend_zval_type_name(size));
+		return;
+	}
+	n = Z_LVAL_P(size);
+	if (n < 0 || (zend_ulong) n > (ZEND_LONG_MAX / 16)) {
+		zend_value_error("Typed array $%s size must be between 0 and " ZEND_LONG_FMT ", " ZEND_LONG_FMT " given",
+			ZSTR_VAL(name), (zend_long) (ZEND_LONG_MAX / 16), n);
+		return;
+	}
+	if (!zend_native_array_value_ok(mask, fill)) {
+		zend_type_error("Cannot assign %s to an element of typed array $%s of type %s",
+			zend_zval_type_name(fill), ZSTR_VAL(name), zend_native_array_type_name(mask));
+		return;
+	}
+
+	data = zend_string_safe_alloc((size_t) n, width, 0, 0);
+	if (mask == MAY_BE_BOOL) {
+		memset(ZSTR_VAL(data), Z_TYPE_P(fill) == IS_TRUE, (size_t) n);
+	} else if (mask == MAY_BE_LONG) {
+		zend_long *p = (zend_long *) ZSTR_VAL(data), v = Z_LVAL_P(fill);
+		if (v == 0) {
+			memset(p, 0, (size_t) n * sizeof(zend_long));
+		} else {
+			for (zend_long i = 0; i < n; i++) {
+				p[i] = v;
+			}
+		}
+	} else {
+		double *p = (double *) ZSTR_VAL(data);
+		double v = Z_TYPE_P(fill) == IS_DOUBLE ? Z_DVAL_P(fill) : (double) Z_LVAL_P(fill);
+		for (zend_long i = 0; i < n; i++) {
+			p[i] = v;
+		}
+	}
+	ZSTR_VAL(data)[ZSTR_LEN(data)] = '\0';
+
+	/* a declaration inside a loop runs again: release the previous buffer */
+	zval_ptr_dtor(var);
+	ZVAL_NEW_STR(var, data);
+}
+
+/* Reports why a typed array read (value == NULL) or write could not be done. */
+ZEND_API zend_never_inline ZEND_COLD void zend_native_array_error(
+		const zend_op_array *op_array, const zend_op *opline, const zval *var, const zval *dim, const zval *value)
+{
+	const zend_string *name = op_array->vars[EX_VAR_TO_NUM(opline->op1.var)];
+	uint32_t mask = opline->extended_value;
+
+	if (Z_TYPE_P(var) != IS_STRING) {
+		zend_throw_error(NULL, "Typed array $%s is used before its declaration was executed", ZSTR_VAL(name));
+	} else if (Z_TYPE_P(dim) != IS_LONG) {
+		zend_type_error("Typed array $%s index must be of type int, %s given",
+			ZSTR_VAL(name), zend_zval_type_name(dim));
+	} else {
+		size_t count = mask == MAY_BE_BOOL ? Z_STRLEN_P(var) : (Z_STRLEN_P(var) >> 3);
+
+		if ((zend_ulong) Z_LVAL_P(dim) >= count) {
+			zend_throw_error(NULL, "Index " ZEND_LONG_FMT " is out of range for typed array $%s of %zu elements",
+				Z_LVAL_P(dim), ZSTR_VAL(name), count);
+		} else {
+			ZEND_ASSERT(value);
+			zend_type_error("Cannot assign %s to an element of typed array $%s of type %s",
+				zend_zval_type_name(value), ZSTR_VAL(name), zend_native_array_type_name(mask));
+		}
+	}
+}
+
 ZEND_API zend_never_inline ZEND_COLD void zend_verify_never_error(const zend_function *zf)
 {
 	zend_string *func_name = get_function_or_method_name(zf);

@@ -1151,8 +1151,13 @@ static int zend_jit_op_array_analyze2(const zend_op_array *op_array, zend_script
 	 && op_array->last_try_catch == 0
 	 && !(op_array->fn_flags & ZEND_ACC_GENERATOR)
 	 && !(ssa->cfg.flags & ZEND_FUNC_INDIRECT_VAR_ACCESS)) {
+		optimization_level &= ~(ZEND_OPTIMIZER_NARROW_TO_DOUBLE|ZEND_OPTIMIZER_NATIVE_FLAGS);
+		if (JIT_G(trigger) != ZEND_JIT_ON_HOT_TRACE) {
+			/* Native execution proof of concept, see zend_native_int_overflow_throws(). */
+			optimization_level |= ZEND_OPTIMIZER_NATIVE_INT_OVERFLOW;
+		}
 		if (zend_ssa_inference(&CG(arena), op_array, script, ssa,
-				optimization_level & ~ZEND_OPTIMIZER_NARROW_TO_DOUBLE) != SUCCESS) {
+				optimization_level) != SUCCESS) {
 			return FAILURE;
 		}
 	}
@@ -1428,6 +1433,8 @@ static bool zend_jit_supported_binary_op(uint8_t op, uint32_t op1_info, uint32_t
 	}
 }
 
+#include "jit/zend_jit_native.c"
+
 static int zend_jit(const zend_op_array *op_array, zend_ssa *ssa, const zend_op *rt_opline)
 {
 	int b, i, end;
@@ -1623,6 +1630,12 @@ static int zend_jit(const zend_op_array *op_array, zend_ssa *ssa, const zend_op 
 		for (i = ssa->cfg.blocks[b].start; i <= end; i++) {
 			zend_ssa_op *ssa_op = ssa->ops ? &ssa->ops[i] : NULL;
 			opline = op_array->opcodes + i;
+#if ZEND_JIT_NATIVE_CALLS
+			if (i == (int)op_array->num_args && !rt_opline && zend_jit_native_entry(op_array)) {
+				/* Arguments are received and checked: try the direct-call clone first. */
+				zend_jit_native_emit_entry(&ctx, op_array);
+			}
+#endif
 			if (zend_jit_inc_call_level(opline->opcode)) {
 				call_level++;
 			}
@@ -1668,7 +1681,7 @@ static int zend_jit(const zend_op_array *op_array, zend_ssa *ssa, const zend_op 
 								op1_def_info, OP1_DEF_REG_ADDR(),
 								res_use_info, res_info,
 								res_addr,
-								(op1_info & MAY_BE_LONG) && (op1_def_info & MAY_BE_DOUBLE) && zend_may_overflow(opline, ssa_op, op_array, ssa),
+								(op1_info & MAY_BE_LONG) && ((op1_def_info & MAY_BE_DOUBLE) || zend_native_int_overflow_throws(opline)) && zend_may_overflow(opline, ssa_op, op_array, ssa),
 								zend_may_throw(opline, ssa_op, op_array, ssa))) {
 							goto jit_failure;
 						}
@@ -1780,7 +1793,7 @@ static int zend_jit(const zend_op_array *op_array, zend_ssa *ssa, const zend_op 
 									op1_info, OP1_REG_ADDR(),
 									op2_info, OP2_REG_ADDR(),
 									res_use_info, res_info, res_addr,
-									(op1_info & MAY_BE_LONG) && (op2_info & MAY_BE_LONG) && (res_info & MAY_BE_DOUBLE) && zend_may_overflow(opline, ssa_op, op_array, ssa),
+									(op1_info & MAY_BE_LONG) && (op2_info & MAY_BE_LONG) && ((res_info & MAY_BE_DOUBLE) || zend_native_int_overflow_throws(opline)) && zend_may_overflow(opline, ssa_op, op_array, ssa),
 									zend_may_throw(opline, ssa_op, op_array, ssa))) {
 								goto jit_failure;
 							}
@@ -1840,7 +1853,7 @@ static int zend_jit(const zend_op_array *op_array, zend_ssa *ssa, const zend_op 
 								op1_info, op1_addr, OP1_RANGE(),
 								op1_def_info, OP1_DEF_REG_ADDR(), op1_mem_info,
 								op2_info, OP2_REG_ADDR(), OP2_RANGE(),
-								(op1_info & MAY_BE_LONG) && (op2_info & MAY_BE_LONG) && (op1_def_info & MAY_BE_DOUBLE) && zend_may_overflow(opline, ssa_op, op_array, ssa),
+								(op1_info & MAY_BE_LONG) && (op2_info & MAY_BE_LONG) && ((op1_def_info & MAY_BE_DOUBLE) || zend_native_int_overflow_throws(opline)) && zend_may_overflow(opline, ssa_op, op_array, ssa),
 								zend_may_throw(opline, ssa_op, op_array, ssa))) {
 							goto jit_failure;
 						}
@@ -2071,6 +2084,48 @@ static int zend_jit(const zend_op_array *op_array, zend_ssa *ssa, const zend_op 
 								res_info, res_addr,
 								0,
 								zend_may_throw(opline, ssa_op, op_array, ssa))) {
+							goto jit_failure;
+						}
+						goto done;
+					case ZEND_NATIVE_ARRAY_FETCH:
+						if (!ssa->ops || !ssa->var_info
+						 || !zend_jit_native_array_is_inline(opline, OP1_INFO(), OP2_INFO(), false, 0)) {
+							/* Not proven: call the VM handler. */
+							break;
+						}
+						if (!zend_jit_native_array_fetch(&ctx, opline,
+								OP1_REG_ADDR(), OP2_REG_ADDR(), RES_INFO(), RES_REG_ADDR())) {
+							goto jit_failure;
+						}
+						goto done;
+					case ZEND_NATIVE_ARRAY_ASSIGN:
+						if (!ssa->ops || !ssa->var_info
+						 || !zend_jit_native_array_is_inline(opline, OP1_INFO(), OP2_INFO(), true, OP1_DATA_INFO())) {
+							break;
+						}
+						if (!zend_jit_native_array_assign(&ctx, opline,
+								OP1_REG_ADDR(), OP2_REG_ADDR(), OP1_DATA_INFO(), OP1_DATA_REG_ADDR())) {
+							goto jit_failure;
+						}
+						goto done;
+					case ZEND_VERIFY_LOCAL_TYPE:
+						op1_info = OP1_INFO();
+						if (!zend_jit_verify_local_type_is_nop(opline, op1_info)) {
+							/* Not proven: call the VM handler. */
+							break;
+						}
+						/* Proven by type inference: no code, just carry the value over
+						 * to the SSA variable this opcode defines. */
+						op1_addr = OP1_REG_ADDR();
+						if (ra
+						 && ssa->ops[opline - op_array->opcodes].op1_def >= 0
+						 && !ssa->vars[ssa->ops[opline - op_array->opcodes].op1_def].no_val) {
+							op1_def_addr = OP1_DEF_REG_ADDR();
+						} else {
+							op1_def_addr = op1_addr;
+						}
+						if (op1_addr != op1_def_addr
+						 && !zend_jit_update_regs(&ctx, opline->op1.var, op1_addr, op1_def_addr, op1_info)) {
 							goto jit_failure;
 						}
 						goto done;
@@ -3567,6 +3622,11 @@ int zend_jit_script(zend_script *script)
 			}
 		}
 
+#if ZEND_JIT_NATIVE_CALLS
+		/* Native execution proof of concept: direct-call clones of pure scalar functions. */
+		zend_jit_native_compile_script(&call_graph, script);
+#endif
+
 		for (i = 0; i < call_graph.op_arrays_count; i++) {
 			info = ZEND_FUNC_INFO(call_graph.op_arrays[i]);
 			if (info) {
@@ -3574,10 +3634,16 @@ int zend_jit_script(zend_script *script)
 					zend_dump_op_array(call_graph.op_arrays[i], ZEND_DUMP_HIDE_UNREACHABLE|ZEND_DUMP_RC_INFERENCE|ZEND_DUMP_SSA, "JIT", &info->ssa);
 				}
 				if (zend_jit(call_graph.op_arrays[i], &info->ssa, NULL) != SUCCESS) {
+#if ZEND_JIT_NATIVE_CALLS
+					zend_jit_native_reset();
+#endif
 					goto jit_failure;
 				}
 			}
 		}
+#if ZEND_JIT_NATIVE_CALLS
+		zend_jit_native_reset();
+#endif
 
 		for (i = 0; i < call_graph.op_arrays_count; i++) {
 			ZEND_SET_FUNC_INFO(call_graph.op_arrays[i], NULL);
@@ -3906,6 +3972,9 @@ int zend_jit_check_support(void)
 
 void zend_jit_startup(void *buf, size_t size, bool reattached)
 {
+	/* The JIT lays out code per opline: no fused typed-local handlers (see zend_vm.h). */
+	zend_native_fuse_verify = false;
+
 	ZEND_ASSERT(((uintptr_t)buf & (zend_get_page_size() - 1)) == 0);
 	zend_jit_halt_op = zend_get_halt_op();
 	zend_jit_interrupt_op = zend_get_interrupt_op();

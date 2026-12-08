@@ -1,0 +1,826 @@
+
+$_main:
+     ; (lines=26, args=0, vars=4, tmps=3, ssa_vars=0, dynamic, no_loops)
+     ; (JIT)
+     ; native-poc/bench/sum.php:1-15
+     ; return  [] RANGE[0..0]
+BB0:
+     ; start lines=[0-1]
+     ; to=(BB2, BB1)
+     ; level=0
+     ; children=(BB1, BB2)
+0000 T4 = FETCH_DIM_IS CV1($argv) int(1)
+0001 T5 = COALESCE T4 BB2
+
+BB1:
+     ; follow lines=[2-2]
+     ; from=(BB0)
+     ; to=(BB2)
+     ; idom=BB0
+     ; level=1
+0002 T5 = QM_ASSIGN int(200000000)
+
+BB2:
+     ; follow target lines=[3-11]
+     ; from=(BB0, BB1)
+     ; to=(BB3)
+     ; idom=BB0
+     ; level=1
+     ; children=(BB3)
+0003 T4 = CAST (long) T5
+0004 ASSIGN CV0($n) T4
+0005 INIT_FCALL 1 96 string("hrtime")
+0006 SEND_VAL bool(true) 1
+0007 T4 = DO_ICALL
+0008 ASSIGN CV2($t) T4
+0009 INIT_FCALL 1 144 string("calculate")
+0010 SEND_VAR CV0($n) 1
+0011 T4 = DO_UCALL
+
+BB3:
+     ; follow exit entry lines=[12-25]
+     ; from=(BB2)
+     ; idom=BB2
+     ; level=2
+0012 ASSIGN CV3($r) T4
+0013 INIT_FCALL 1 96 string("hrtime")
+0014 SEND_VAL bool(true) 1
+0015 T5 = DO_ICALL
+0016 T4 = SUB T5 CV2($t)
+0017 ASSIGN CV2($t) T4
+0018 T5 = ROPE_INIT 3 string("result=")
+0019 T5 = ROPE_ADD 1 T5 CV3($r)
+0020 T4 = ROPE_END 2 T5 string(" kernel_ms=")
+0021 ECHO T4
+0022 T4 = DIV CV2($t) float(1e+06)
+0023 ECHO T4
+0024 ECHO string("\n")
+0025 RETURN int(1)
+JIT$native-poc/bench/sum.php: ; final
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	uintptr_t c_4 = func *0x102e5aa88(): int32_t;
+	uintptr_t c_5 = 0x1032ddf20;
+	uintptr_t c_6 = 0x130000230;
+	uintptr_t c_7 = func *0x102e6e478(): int32_t;
+	uint32_t c_8 = 680235208;
+	int64_t c_9 = 200000000;
+	uintptr_t c_10 = 0xa0;
+	uint32_t c_11 = 4;
+	uintptr_t c_12 = 0xa8;
+	uintptr_t c_13 = 0x1288b90e8;
+	uintptr_t c_14 = func *0x102e4c6a0(): int32_t;
+	uintptr_t c_15 = func *0x102e42a5c(): int32_t;
+	uintptr_t c_16 = 0x11ef1fb20;
+	uintptr_t c_17 = 0x60;
+	uintptr_t c_18 = 0x1032ddd10;
+	uintptr_t c_19 = 0x1032ddd18;
+	uintptr_t c_20 = 0x1288b9128;
+	uintptr_t c_21 = func *0x102cad004(): int32_t;
+	uintptr_t c_22 = 0x28;
+	uint32_t c_23 = 0;
+	uintptr_t c_24 = 0x18;
+	uintptr_t c_25 = 0x20;
+	uintptr_t c_26 = 0x2c;
+	uint32_t c_27 = 1;
+	uint32_t c_28 = 3;
+	uintptr_t c_29 = 0x58;
+	uintptr_t c_30 = 0x1288b9168;
+	uintptr_t c_31 = 0x30;
+	uintptr_t c_32 = 0x1032ddd30;
+	uintptr_t c_33 = 0x98;
+	uintptr_t c_34 = 0x90;
+	uintptr_t c_35 = func *0x102d21f74(): int32_t;
+	uintptr_t c_36 = 0x2a;
+	uint8_t c_37 = 4;
+	uintptr_t c_38 = func *0x102cadb3c(): int32_t;
+	uintptr_t c_39 = 0x1300005e0;
+	uintptr_t c_40 = 0x1032ddd6e;
+	uintptr_t c_41 = 0x1288b9188;
+	uintptr_t c_42 = 0x130000360;
+	uintptr_t c_43 = 0x40;
+	uintptr_t c_44 = 0x10;
+	uintptr_t c_45 = 0x1288b8ce0;
+	uintptr_t c_46 = func *0x102cabd38(): int32_t;
+	uintptr_t c_47 = 0x1288b91a8;
+	uintptr_t c_48 = func *0x102cad024(): int32_t;
+	uintptr_t c_49 = 0x1288b91c8;
+	uintptr_t c_50 = func *0x102ef6840(): int32_t;
+	uint32_t c_51 = 80;
+	uintptr_t c_52 = 0x50;
+	uintptr_t c_53 = 0x8;
+	uint8_t c_54 = 10;
+	uint32_t c_55 = 65280;
+	uintptr_t c_56 = 0x1288b91e8;
+	uintptr_t c_57 = 0x1032dda88;
+	uintptr_t c_58 = 0x6a1;
+	uintptr_t c_59 = 0x68;
+	uintptr_t c_60 = 0x78;
+	uintptr_t c_61 = 0x1288b8df0;
+	uintptr_t c_62 = 0x1;
+	uintptr_t c_63 = 0x1288b9228;
+	uintptr_t c_64 = 0x1288b9268;
+	uintptr_t c_65 = 0x1288b9288;
+	uintptr_t c_66 = func *0x102e3ba88(): int32_t;
+	uintptr_t c_67 = 0x1282291b0;
+	uintptr_t c_68 = func *0x102e4ebf4(): int32_t;
+	uintptr_t c_69 = 0xb0;
+	uintptr_t c_70 = 0x1282291d8;
+	uintptr_t c_71 = func *0x102cb1b74(): int32_t;
+	uint32_t c_72 = 2;
+	uint32_t c_73 = 262;
+	uintptr_t c_74 = func *0x102e672d4(): int32_t;
+	uintptr_t c_75 = func *0x102e3bf8c(): int32_t;
+	uintptr_t c_76 = func *0x102d93194(): int32_t;
+	uintptr_t c_77 = 0x1282003d8;
+	uintptr_t c_78 = func *0x102e4fc98(): int32_t;
+#BB1: end=l_22, succ(2)=[BB2, BB3]
+	l_1 = START(l_386); # RULE(NOP:SKIPPED);
+	uintptr_t d_2 {R1} {%x0} = PARAM(l_1, "execute_data", 1); # RULE(PARAM);
+	uintptr_t d_3 {R2} {%x1} = PARAM(l_1, "opline", 2); # RULE(PARAM);
+	l_4 = RSTORE(l_1, d_2 {R1} {%x0}, 27); # RULE(RSTORE);
+	l_5 = RSTORE(l_4, d_3 {R2} {%x1}, 28); # RULE(RSTORE);
+	uintptr_t d_6, l_6 = RLOAD(l_5, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_7, l_7 = RLOAD(l_6, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_8 {R3} {%x0}, l_8 = CALL/2(l_7, c_4, d_6 {%x27}, d_7 {%x28}); # RULE(CALL);
+	l_10 = RSTORE(l_8, d_8 {R3} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_11 {R4} {%x0}, l_11 = LOAD(l_10, c_5); # RULE(LOAD_INT);
+	l_12 = GUARD_NOT(l_11, d_11 {R4} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_13, l_13 = RLOAD(l_12, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_14, l_14 = RLOAD(l_13, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_15 {R5} {%x0}, l_15 = CALL/2(l_14, c_7, d_13 {%x27}, d_14 {%x28}); # RULE(CALL);
+	l_17 = RSTORE(l_15, d_15 {R5} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_18 {R6} {%x0}, l_18 = LOAD(l_17, c_5); # RULE(LOAD_INT);
+	l_19 = GUARD_NOT(l_18, d_18 {R6} {%x0}, c_6); # RULE(GUARD_NOT);
+	uint32_t d_20, l_20 = RLOAD(l_19, 28); # RULE(RLOAD:SKIPPED);
+	bool d_21 = NE(d_20 {%w28}, c_8 {%w0:load}); # RULE(CMP_INT:FUSED);
+	l_22 = IF(l_20, d_21); # RULE(CMP_AND_BRANCH_INT);
+#BB2: end=l_29, idom=BB1(1), pred(1)=[BB1], succ(1)=[BB4]
+	l_23 = IF_FALSE(l_22); # RULE(NOP:SKIPPED);
+	uintptr_t d_24, l_24 = RLOAD(l_23, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_25 = ADD(d_24 {%x27}, c_10); # RULE(ADD:FUSED:SIMPLE);
+	l_26 = STORE(l_24, d_25, c_9 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_27 = ADD(d_24 {%x27}, c_12); # RULE(ADD:FUSED:SIMPLE);
+	l_28 = STORE(l_26, d_27, c_11 {%w0:load}); # RULE(STORE_INT);
+	l_29 = END(l_28); # RULE(END);
+#BB3: end=l_31, idom=BB1(1), pred(1)=[BB1], succ(1)=[BB4]
+	l_30 = IF_TRUE(l_22); # RULE(NOP:SKIPPED);
+	l_31 = END(l_30); # RULE(END);
+#BB4: end=l_54, idom=BB1(1), pred(2)=[BB3, BB2], succ(2)=[BB5, BB6]
+	l_32 = MERGE(l_31, l_29); # RULE(NOP:SKIPPED);
+	l_33 = RSTORE(l_32, c_13, 28); # RULE(RSTORE);
+	uintptr_t d_34, l_34 = RLOAD(l_33, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_35, l_35 = RLOAD(l_34, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_36 {R7} {%x0}, l_36 = CALL/2(l_35, c_14, d_34 {%x27}, d_35 {%x28}); # RULE(CALL);
+	l_38 = RSTORE(l_36, d_36 {R7} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_39 {R8} {%x0}, l_39 = LOAD(l_38, c_5); # RULE(LOAD_INT);
+	l_40 = GUARD_NOT(l_39, d_39 {R8} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_41, l_41 = RLOAD(l_40, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_42, l_42 = RLOAD(l_41, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_43 {R9} {%x0}, l_43 = CALL/2(l_42, c_15, d_41 {%x27}, d_42 {%x28}); # RULE(CALL);
+	l_45 = RSTORE(l_43, d_43 {R9} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_46 {R10} {%x0}, l_46 = LOAD(l_45, c_5); # RULE(LOAD_INT);
+	l_47 = GUARD_NOT(l_46, d_46 {R10} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_48 {R11} {%x0}, l_48 = LOAD(l_47, c_18); # RULE(LOAD_INT);
+	l_49 = RSTORE(l_48, d_48 {R11} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_50 {R12} {%x0}, l_50 = LOAD(l_49, c_19); # RULE(LOAD_INT);
+	uintptr_t d_51, l_51 = RLOAD(l_50, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_52 {R13} {%x0} = SUB(d_50 {R12} {%x0}, d_51 {%x28}); # RULE(BINOP_INT);
+	bool d_53 = UGE(d_52 {R13} {%x0}, c_17); # RULE(CMP_INT:FUSED);
+	l_54 = IF(l_51, d_53); # RULE(CMP_AND_BRANCH_INT);
+#BB5: end=l_60, idom=BB4(2), pred(1)=[BB4], succ(1)=[BB7]
+	l_55 = IF_FALSE(l_54, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_56, l_56 = RLOAD(l_55, 27); # RULE(RLOAD:SKIPPED);
+	l_57 = STORE(l_56, d_56 {%x27}, c_20 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_58 {R14} {%x0}, l_58 = CALL/1(l_57, c_21, c_17); # RULE(CALL);
+	l_59 = RSTORE(l_58, d_58 {R14} {%x0}, 28); # RULE(RSTORE);
+	l_60 = END(l_59); # RULE(END);
+#BB6: end=l_67, idom=BB4(2), pred(1)=[BB4], succ(1)=[BB7]
+	l_61 = IF_TRUE(l_54); # RULE(NOP:SKIPPED);
+	uintptr_t d_62, l_62 = RLOAD(l_61, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_63 {R15} {%x0} = ADD(d_62 {%x28}, c_17); # RULE(BINOP_INT);
+	l_64 = STORE(l_62, c_18 {%x1:load}, d_63 {R15} {%x0}); # RULE(STORE_INT);
+	uintptr_t d_65 = ADD(d_62 {%x28}, c_22); # RULE(ADD:FUSED:SIMPLE);
+	l_66 = STORE(l_64, d_65, c_23); # RULE(STORE_INT);
+	l_67 = END(l_66); # RULE(END);
+#BB7: end=l_95, idom=BB4(2), pred(2)=[BB6, BB5], succ(2)=[BB8, BB9]
+	l_68 = MERGE(l_67, l_60); # RULE(NOP:SKIPPED);
+	uintptr_t d_69, l_69 = RLOAD(l_68, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_70 = ADD(d_69 {%x28}, c_24); # RULE(ADD:FUSED:SIMPLE);
+	l_71 = STORE(l_69, d_70, c_16 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_72 = ADD(d_69 {%x28}, c_25); # RULE(ADD:FUSED:SIMPLE);
+	l_73 = STORE(l_71, d_72, c_1); # RULE(STORE_INT);
+	uintptr_t d_74 = ADD(d_69 {%x28}, c_26); # RULE(ADD:FUSED:SIMPLE);
+	l_75 = STORE(l_73, d_74, c_27 {%w0:load}); # RULE(STORE_INT);
+	uintptr_t d_76, l_76 = RLOAD(l_75, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_77 = ADD(d_76 {%x28}, c_29); # RULE(ADD:FUSED:SIMPLE);
+	l_78 = STORE(l_76, d_77, c_28 {%w0:load}); # RULE(STORE_INT);
+	uintptr_t d_79, l_79 = RLOAD(l_78, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_80, l_80 = RLOAD(l_79, 27); # RULE(RLOAD:SKIPPED);
+	l_81 = STORE(l_80, d_80 {%x27}, c_30 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_82 = ADD(d_79 {%x28}, c_31); # RULE(ADD:FUSED:SIMPLE);
+	l_83 = STORE(l_81, d_82, d_80 {%x27}); # RULE(STORE_INT);
+	l_84 = STORE(l_83, c_32 {%x0:load}, d_79 {%x28}); # RULE(STORE_INT);
+	uintptr_t d_85 = ADD(d_80 {%x27}, c_33); # RULE(ADD:FUSED:SIMPLE);
+	l_86 = STORE(l_84, d_85, c_27 {%w0:load}); # RULE(STORE_INT);
+	uintptr_t d_87 {R16} {%x1} = ADD(d_80 {%x27}, c_34); # RULE(BINOP_INT);
+	l_88 = CALL/2(l_86, c_35, d_79 {%x28}, d_87 {R16} {%x1}); # RULE(CALL);
+	uintptr_t d_90, l_90 = RLOAD(l_88, 27); # RULE(RLOAD:SKIPPED);
+	l_91 = STORE(l_90, c_32 {%x0:load}, d_90 {%x27}); # RULE(STORE_INT);
+	uintptr_t d_92 = ADD(d_79 {%x28}, c_36); # RULE(ADD:FUSED:SIMPLE);
+	uint8_t d_93 {R17} {%w0}, l_93 = LOAD(l_91, d_92); # RULE(LOAD_INT);
+	uint8_t d_94 {R18} {%w0} = AND(d_93 {R17} {%w0}, c_37); # RULE(BINOP_INT);
+	l_95 = IF(l_93, d_94 {R18} {%w0}); # RULE(IF_INT);
+#BB8: end=l_98, idom=BB7(3), pred(1)=[BB7], succ(1)=[BB10]
+	l_96 = IF_TRUE(l_95, 1); # RULE(NOP:SKIPPED);
+	l_97 = CALL/1(l_96, c_38, d_79 {%x28}); # RULE(CALL);
+	l_98 = END(l_97); # RULE(END);
+#BB9: end=l_101, idom=BB7(3), pred(1)=[BB7], succ(1)=[BB10]
+	l_99 = IF_FALSE(l_95); # RULE(NOP:SKIPPED);
+	l_100 = STORE(l_99, c_18 {%x0:load}, d_79 {%x28}); # RULE(STORE_INT);
+	l_101 = END(l_100); # RULE(END);
+#BB10: end=l_106, idom=BB7(3), pred(2)=[BB9, BB8], succ(2)=[BB11, BB12]
+	l_102 = MERGE(l_101, l_98); # RULE(NOP:SKIPPED);
+	uintptr_t d_103 {R19} {%x0}, l_103 = LOAD(l_102, c_5); # RULE(LOAD_INT);
+	l_104 = GUARD_NOT(l_103, d_103 {R19} {%x0}, c_39); # RULE(GUARD_NOT);
+	uint8_t d_105 {R20} {%w0}, l_105 = LOAD(l_104, c_40); # RULE(LOAD_INT);
+	l_106 = IF(l_105, d_105 {R20} {%w0}); # RULE(IF_INT);
+#BB11: end=l_109, idom=BB10(4), pred(1)=[BB10]
+	l_107 = IF_TRUE(l_106, 1); # RULE(NOP:SKIPPED);
+	l_108 = RSTORE(l_107, c_41, 28); # RULE(RSTORE);
+	l_109 = IJMP(l_108, c_42); # RULE(IJMP);
+#BB12: end=l_124, idom=BB10(4), pred(1)=[BB10], succ(2)=[BB13, BB14]
+	l_110 = IF_FALSE(l_106); # RULE(NOP:SKIPPED);
+	l_111 = RSTORE(l_110, c_41, 28); # RULE(RSTORE);
+	uintptr_t d_112, l_112 = RLOAD(l_111, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_113, l_113 = RLOAD(l_112, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_114 {R21} {%x0}, l_114 = CALL/2(l_113, c_15, d_112 {%x27}, d_113 {%x28}); # RULE(CALL);
+	l_116 = RSTORE(l_114, d_114 {R21} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_117 {R22} {%x0}, l_117 = LOAD(l_116, c_5); # RULE(LOAD_INT);
+	l_118 = GUARD_NOT(l_117, d_117 {R22} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_119, l_119 = RLOAD(l_118, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_120 = ADD(d_119 {%x27}, c_43); # RULE(ADD:FUSED:SIMPLE);
+	uintptr_t d_121 {R23} {%x1}, l_121 = LOAD(l_119, d_120); # RULE(LOAD_INT);
+	uintptr_t d_122 = ADD(d_121 {R23} {%x1}, c_44); # RULE(ADD:FUSED:SIMPLE);
+	uintptr_t d_123 {R24} {%x0}, l_123 = LOAD(l_121, d_122); # RULE(LOAD_INT);
+	l_124 = IF(l_123, d_123 {R24} {%x0}); # RULE(IF_INT);
+#BB13: end=l_129, idom=BB12(5), pred(1)=[BB12], succ(1)=[BB15]
+	l_125 = IF_FALSE(l_124, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_126 {R25} {%x0} = COPY(c_45, 1); # RULE(COPY_INT);
+	l_127 = STORE(l_125, d_122, d_126 {R25} {%x0}); # RULE(STORE_INT);
+	uintptr_t d_128 {R24} {%x0}, l_128 = CALL/1(l_127, c_46, d_126 {R25} {%x0}); # RULE(CALL);
+	l_129 = END(l_128); # RULE(END);
+#BB14: end=l_131, idom=BB12(5), pred(1)=[BB12], succ(1)=[BB15]
+	l_130 = IF_TRUE(l_124); # RULE(NOP:SKIPPED);
+	l_131 = END(l_130); # RULE(END);
+#BB15: end=l_140, idom=BB12(5), pred(2)=[BB13, BB14], succ(2)=[BB16, BB17]
+	l_132 = MERGE(l_129, l_131); # RULE(NOP:SKIPPED);
+	uintptr_t d_133 {R24} {%x0} = PHI(l_132, d_128 {R24} {%x0}, d_123 {R24} {%x0}); # RULE(PHI);
+	uintptr_t d_134 {R26} {%x1}, l_134 = LOAD(l_132, c_18); # RULE(LOAD_INT);
+	l_135 = RSTORE(l_134, d_134 {R26} {%x1}, 28); # RULE(RSTORE);
+	uintptr_t d_136 {R27} {%x1}, l_136 = LOAD(l_135, c_19); # RULE(LOAD_INT);
+	uintptr_t d_137, l_137 = RLOAD(l_136, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_138 {R28} {%x1} = SUB(d_136 {R27} {%x1}, d_137 {%x28}); # RULE(BINOP_INT);
+	bool d_139 = UGE(d_138 {R28} {%x1}, c_34); # RULE(CMP_INT:FUSED);
+	l_140 = IF(l_137, d_139); # RULE(CMP_AND_BRANCH_INT);
+#BB16: end=l_147, idom=BB15(6), pred(1)=[BB15], succ(1)=[BB18]
+	l_141 = IF_FALSE(l_140, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_142, l_142 = RLOAD(l_141, 27); # RULE(RLOAD:SKIPPED);
+	l_143 = STORE(l_142, d_142 {%x27}, c_47 {%x1:load}); # RULE(STORE_INT);
+	uintptr_t d_144 {R29} {%x0}, l_144 = CALL/2(l_143, c_48, c_34, d_133 {R24} {%x0}); # RULE(CALL);
+	l_146 = RSTORE(l_144, d_144 {R29} {%x0}, 28); # RULE(RSTORE);
+	l_147 = END(l_146); # RULE(END);
+#BB17: end=l_156, idom=BB15(6), pred(1)=[BB15], succ(1)=[BB18]
+	l_148 = IF_TRUE(l_140); # RULE(NOP:SKIPPED);
+	uintptr_t d_149, l_149 = RLOAD(l_148, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_150 {R30} {%x1} = ADD(d_149 {%x28}, c_34); # RULE(BINOP_INT);
+	l_151 = STORE(l_149, c_18 {%x2:load}, d_150 {R30} {%x1}); # RULE(STORE_INT);
+	uintptr_t d_152 = ADD(d_149 {%x28}, c_22); # RULE(ADD:FUSED:SIMPLE);
+	l_153 = STORE(l_151, d_152, c_23); # RULE(STORE_INT);
+	uintptr_t d_154 = ADD(d_149 {%x28}, c_24); # RULE(ADD:FUSED:SIMPLE);
+	l_155 = STORE(l_153, d_154, d_133 {R24} {%x0}); # RULE(STORE_INT);
+	l_156 = END(l_155); # RULE(END);
+#BB18: end=l_166, idom=BB15(6), pred(2)=[BB17, BB16], succ(2)=[BB19, BB20]
+	l_157 = MERGE(l_156, l_147); # RULE(NOP:SKIPPED);
+	uintptr_t d_158, l_158 = RLOAD(l_157, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_159 = ADD(d_158 {%x28}, c_25); # RULE(ADD:FUSED:SIMPLE);
+	l_160 = STORE(l_158, d_159, c_1); # RULE(STORE_INT);
+	uintptr_t d_161 = ADD(d_158 {%x28}, c_26); # RULE(ADD:FUSED:SIMPLE);
+	l_162 = STORE(l_160, d_161, c_27 {%w0:load}); # RULE(STORE_INT);
+	uintptr_t d_163, l_163 = RLOAD(l_162, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_164 = ADD(d_163 {%x27}, c_29); # RULE(ADD:FUSED:SIMPLE);
+	uint8_t d_165 {R31} {%w0}, l_165 = LOAD(l_163, d_164); # RULE(LOAD_INT);
+	l_166 = IF(l_165, d_165 {R31} {%w0}); # RULE(IF_INT);
+#BB19: end=l_175, idom=BB18(7), pred(1)=[BB18], succ(1)=[BB27]
+	l_167 = IF_FALSE(l_166, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_168, l_168 = RLOAD(l_167, 27); # RULE(RLOAD:SKIPPED);
+	l_169 = STORE(l_168, d_168 {%x27}, c_49 {%x0:load}); # RULE(STORE_INT);
+	int32_t d_170 {R32} {%w0}, l_170 = CALL/1(l_169, c_50, c_51); # RULE(CALL);
+	uintptr_t d_171, l_171 = RLOAD(l_170, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_172 = ADD(d_171 {%x28}, c_29); # RULE(ADD:FUSED:SIMPLE);
+	l_173 = STORE(l_171, d_172, c_27 {%w1:load}); # RULE(STORE_INT);
+	l_174 = GUARD(l_173, d_170 {R32} {%w0}, c_6); # RULE(GUARD);
+	l_175 = END(l_174); # RULE(END);
+#BB20: end=l_182, idom=BB18(7), pred(1)=[BB18], succ(2)=[BB21, BB22]
+	l_176 = IF_TRUE(l_166); # RULE(NOP:SKIPPED);
+	uintptr_t d_177, l_177 = RLOAD(l_176, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_178 {R33} {%x0} = ADD(d_177 {%x27}, c_52); # RULE(BINOP_INT);
+	uintptr_t d_179 = ADD(d_177 {%x27}, c_29); # RULE(ADD:FUSED:SIMPLE);
+	uint8_t d_180 {R34} {%w1}, l_180 = LOAD(l_177, d_179); # RULE(LOAD_INT);
+	bool d_181 = EQ(d_180 {R34} {%w1}, c_54); # RULE(CMP_INT:FUSED);
+	l_182 = IF(l_180, d_181); # RULE(CMP_AND_BRANCH_INT);
+#BB21: end=l_186, idom=BB20(8), pred(1)=[BB20], succ(1)=[BB23]
+	l_183 = IF_TRUE(l_182); # RULE(NOP:SKIPPED);
+	uintptr_t d_184 {R35} {%x0}, l_184 = LOAD(l_183, d_178 {R33} {%x0}); # RULE(LOAD_INT);
+	uintptr_t d_185 {R33} {%x0} = ADD(d_184 {R35} {%x0}, c_53); # RULE(BINOP_INT);
+	l_186 = END(l_184); # RULE(END);
+#BB22: end=l_188, idom=BB20(8), pred(1)=[BB20], succ(1)=[BB23]
+	l_187 = IF_FALSE(l_182); # RULE(NOP:SKIPPED);
+	l_188 = END(l_187); # RULE(END);
+#BB23: end=l_201, idom=BB20(8), pred(2)=[BB21, BB22], succ(2)=[BB24, BB25]
+	l_189 = MERGE(l_186, l_188); # RULE(NOP:SKIPPED);
+	uintptr_t d_190 {R33} {%x0} = PHI(l_189, d_185 {R33} {%x0}, d_178 {R33} {%x0}); # RULE(PHI);
+	uintptr_t d_191 {R36} {%x1}, l_191 = LOAD(l_189, d_190 {R33} {%x0}); # RULE(LOAD_INT);
+	uintptr_t d_192, l_192 = RLOAD(l_191, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_193 = ADD(d_192 {%x28}, c_52); # RULE(ADD:FUSED:SIMPLE);
+	l_194 = STORE(l_192, d_193, d_191 {R36} {%x1}); # RULE(STORE_INT);
+	uintptr_t d_195 = ADD(d_190 {R33} {%x0}, c_53); # RULE(ADD:FUSED:SIMPLE);
+	uint32_t d_196 {R37} {%w0}, l_196 = LOAD(l_194, d_195); # RULE(LOAD_INT);
+	uintptr_t d_197, l_197 = RLOAD(l_196, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_198 = ADD(d_197 {%x28}, c_29); # RULE(ADD:FUSED:SIMPLE);
+	l_199 = STORE(l_197, d_198, d_196 {R37} {%w0}); # RULE(STORE_INT);
+	uint32_t d_200 {R38} {%w0} = AND(d_196 {R37} {%w0}, c_55); # RULE(BINOP_INT);
+	l_201 = IF(l_199, d_200 {R38} {%w0}); # RULE(IF_INT);
+#BB24: end=l_206, idom=BB23(9), pred(1)=[BB23], succ(1)=[BB26]
+	l_202 = IF_TRUE(l_201); # RULE(NOP:SKIPPED);
+	uint32_t d_203 {R39} {%w0}, l_203 = LOAD(l_202, d_191 {R36} {%x1}); # RULE(LOAD_INT);
+	uint32_t d_204 {R40} {%w0} = ADD(d_203 {R39} {%w0}, c_27); # RULE(BINOP_INT);
+	l_205 = STORE(l_203, d_191 {R36} {%x1}, d_204 {R40} {%w0}); # RULE(STORE_INT);
+	l_206 = END(l_205); # RULE(END);
+#BB25: end=l_208, idom=BB23(9), pred(1)=[BB23], succ(1)=[BB26]
+	l_207 = IF_FALSE(l_201); # RULE(NOP:SKIPPED);
+	l_208 = END(l_207); # RULE(END);
+#BB26: end=l_210, idom=BB23(9), pred(2)=[BB24, BB25], succ(1)=[BB27]
+	l_209 = MERGE(l_206, l_208); # RULE(NOP:SKIPPED);
+	l_210 = END(l_209); # RULE(END);
+#BB27: end=l_237, idom=BB18(7), pred(2)=[BB19, BB26], succ(1)=[BB28]
+	l_211 = MERGE(l_175, l_210); # RULE(NOP:SKIPPED);
+	uintptr_t d_212, l_212 = RLOAD(l_211, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_213, l_213 = RLOAD(l_212, 27); # RULE(RLOAD:SKIPPED);
+	l_214 = STORE(l_213, d_213 {%x27}, c_56 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_215 = ADD(d_212 {%x28}, c_31); # RULE(ADD:FUSED:SIMPLE);
+	l_216 = STORE(l_214, d_215, d_213 {%x27}); # RULE(STORE_INT);
+	uintptr_t d_217 = ADD(d_212 {%x28}, c_53); # RULE(ADD:FUSED:SIMPLE);
+	l_218 = STORE(l_216, d_217, c_1); # RULE(STORE_INT);
+	uintptr_t d_219 = ADD(d_212 {%x28}, c_44); # RULE(ADD:FUSED:SIMPLE);
+	uintptr_t d_220 {R41} {%x0} = ADD(d_213 {%x27}, c_34); # RULE(BINOP_INT);
+	l_221 = STORE(l_218, d_219, d_220 {R41} {%x0}); # RULE(STORE_INT);
+	uintptr_t d_222 {R42} {%x0}, l_222 = LOAD(l_221, c_57); # RULE(LOAD_INT);
+	uintptr_t d_223 {R43} {%x0} = ADD(d_222 {R42} {%x0}, c_58); # RULE(BINOP_INT);
+	uintptr_t d_224 {R44} {%x0}, l_224 = LOAD(l_222, d_223 {R43} {%x0}); # RULE(LOAD_INT);
+	uintptr_t d_225 = ADD(d_212 {%x28}, c_43); # RULE(ADD:FUSED:SIMPLE);
+	l_226 = STORE(l_224, d_225, d_224 {R44} {%x0}); # RULE(STORE_INT);
+	l_227 = STORE(l_226, c_32 {%x0:load}, d_212 {%x28}); # RULE(STORE_INT);
+	l_228 = RSTORE(l_227, d_212 {%x28}, 27); # RULE(RSTORE);
+	uintptr_t d_229, l_229 = RLOAD(l_228, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_230 = ADD(d_229 {%x27}, c_59); # RULE(ADD:FUSED:SIMPLE);
+	l_231 = STORE(l_229, d_230, c_23); # RULE(STORE_INT);
+	uintptr_t d_232 = ADD(d_229 {%x27}, c_60); # RULE(ADD:FUSED:SIMPLE);
+	l_233 = STORE(l_231, d_232, c_23); # RULE(STORE_INT);
+	l_234 = RSTORE(l_233, c_61, 28); # RULE(RSTORE);
+	uintptr_t d_235, l_235 = RLOAD(l_234, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_236 {R45} {%x0} = OR(d_235 {%x28}, c_62); # RULE(BINOP_INT);
+	l_237 = RETURN(l_235, d_236 {R45} {%x0}, l_109); # RULE(RETURN_INT);
+#BB28: end=l_254, idom=BB27(8), pred(1)=[BB27], succ(2)=[BB29, BB30]
+	l_238 = ENTRY(l_237, 12); # RULE(NOP:SKIPPED);
+	l_239 = RSTORE(l_238, d_2 {R1} {%x0}, 27); # RULE(RSTORE);
+	l_240 = RSTORE(l_239, d_3 {R2} {%x1}, 28); # RULE(RSTORE);
+	uintptr_t d_241, l_241 = RLOAD(l_240, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_242, l_242 = RLOAD(l_241, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_243 {R46} {%x0}, l_243 = CALL/2(l_242, c_15, d_241 {%x27}, d_242 {%x28}); # RULE(CALL);
+	l_245 = RSTORE(l_243, d_243 {R46} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_246 {R47} {%x0}, l_246 = LOAD(l_245, c_5); # RULE(LOAD_INT);
+	l_247 = GUARD_NOT(l_246, d_246 {R47} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_248 {R48} {%x0}, l_248 = LOAD(l_247, c_18); # RULE(LOAD_INT);
+	l_249 = RSTORE(l_248, d_248 {R48} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_250 {R49} {%x0}, l_250 = LOAD(l_249, c_19); # RULE(LOAD_INT);
+	uintptr_t d_251, l_251 = RLOAD(l_250, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_252 {R50} {%x0} = SUB(d_250 {R49} {%x0}, d_251 {%x28}); # RULE(BINOP_INT);
+	bool d_253 = UGE(d_252 {R50} {%x0}, c_17); # RULE(CMP_INT:FUSED);
+	l_254 = IF(l_251, d_253); # RULE(CMP_AND_BRANCH_INT);
+#BB29: end=l_260, idom=BB28(9), pred(1)=[BB28], succ(1)=[BB31]
+	l_255 = IF_FALSE(l_254, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_256, l_256 = RLOAD(l_255, 27); # RULE(RLOAD:SKIPPED);
+	l_257 = STORE(l_256, d_256 {%x27}, c_63 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_258 {R51} {%x0}, l_258 = CALL/1(l_257, c_21, c_17); # RULE(CALL);
+	l_259 = RSTORE(l_258, d_258 {R51} {%x0}, 28); # RULE(RSTORE);
+	l_260 = END(l_259); # RULE(END);
+#BB30: end=l_267, idom=BB28(9), pred(1)=[BB28], succ(1)=[BB31]
+	l_261 = IF_TRUE(l_254); # RULE(NOP:SKIPPED);
+	uintptr_t d_262, l_262 = RLOAD(l_261, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_263 {R52} {%x0} = ADD(d_262 {%x28}, c_17); # RULE(BINOP_INT);
+	l_264 = STORE(l_262, c_18 {%x1:load}, d_263 {R52} {%x0}); # RULE(STORE_INT);
+	uintptr_t d_265 = ADD(d_262 {%x28}, c_22); # RULE(ADD:FUSED:SIMPLE);
+	l_266 = STORE(l_264, d_265, c_23); # RULE(STORE_INT);
+	l_267 = END(l_266); # RULE(END);
+#BB31: end=l_295, idom=BB28(9), pred(2)=[BB30, BB29], succ(2)=[BB32, BB33]
+	l_268 = MERGE(l_267, l_260); # RULE(NOP:SKIPPED);
+	uintptr_t d_269, l_269 = RLOAD(l_268, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_270 = ADD(d_269 {%x28}, c_24); # RULE(ADD:FUSED:SIMPLE);
+	l_271 = STORE(l_269, d_270, c_16 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_272 = ADD(d_269 {%x28}, c_25); # RULE(ADD:FUSED:SIMPLE);
+	l_273 = STORE(l_271, d_272, c_1); # RULE(STORE_INT);
+	uintptr_t d_274 = ADD(d_269 {%x28}, c_26); # RULE(ADD:FUSED:SIMPLE);
+	l_275 = STORE(l_273, d_274, c_27 {%w0:load}); # RULE(STORE_INT);
+	uintptr_t d_276, l_276 = RLOAD(l_275, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_277 = ADD(d_276 {%x28}, c_29); # RULE(ADD:FUSED:SIMPLE);
+	l_278 = STORE(l_276, d_277, c_28 {%w0:load}); # RULE(STORE_INT);
+	uintptr_t d_279, l_279 = RLOAD(l_278, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_280, l_280 = RLOAD(l_279, 27); # RULE(RLOAD:SKIPPED);
+	l_281 = STORE(l_280, d_280 {%x27}, c_64 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_282 = ADD(d_279 {%x28}, c_31); # RULE(ADD:FUSED:SIMPLE);
+	l_283 = STORE(l_281, d_282, d_280 {%x27}); # RULE(STORE_INT);
+	l_284 = STORE(l_283, c_32 {%x0:load}, d_279 {%x28}); # RULE(STORE_INT);
+	uintptr_t d_285 = ADD(d_280 {%x27}, c_12); # RULE(ADD:FUSED:SIMPLE);
+	l_286 = STORE(l_284, d_285, c_27 {%w0:load}); # RULE(STORE_INT);
+	uintptr_t d_287 {R53} {%x1} = ADD(d_280 {%x27}, c_10); # RULE(BINOP_INT);
+	l_288 = CALL/2(l_286, c_35, d_279 {%x28}, d_287 {R53} {%x1}); # RULE(CALL);
+	uintptr_t d_290, l_290 = RLOAD(l_288, 27); # RULE(RLOAD:SKIPPED);
+	l_291 = STORE(l_290, c_32 {%x0:load}, d_290 {%x27}); # RULE(STORE_INT);
+	uintptr_t d_292 = ADD(d_279 {%x28}, c_36); # RULE(ADD:FUSED:SIMPLE);
+	uint8_t d_293 {R54} {%w0}, l_293 = LOAD(l_291, d_292); # RULE(LOAD_INT);
+	uint8_t d_294 {R55} {%w0} = AND(d_293 {R54} {%w0}, c_37); # RULE(BINOP_INT);
+	l_295 = IF(l_293, d_294 {R55} {%w0}); # RULE(IF_INT);
+#BB32: end=l_298, idom=BB31(10), pred(1)=[BB31], succ(1)=[BB34]
+	l_296 = IF_TRUE(l_295, 1); # RULE(NOP:SKIPPED);
+	l_297 = CALL/1(l_296, c_38, d_279 {%x28}); # RULE(CALL);
+	l_298 = END(l_297); # RULE(END);
+#BB33: end=l_301, idom=BB31(10), pred(1)=[BB31], succ(1)=[BB34]
+	l_299 = IF_FALSE(l_295); # RULE(NOP:SKIPPED);
+	l_300 = STORE(l_299, c_18 {%x0:load}, d_279 {%x28}); # RULE(STORE_INT);
+	l_301 = END(l_300); # RULE(END);
+#BB34: end=l_306, idom=BB31(10), pred(2)=[BB33, BB32], succ(2)=[BB35, BB36]
+	l_302 = MERGE(l_301, l_298); # RULE(NOP:SKIPPED);
+	uintptr_t d_303 {R56} {%x0}, l_303 = LOAD(l_302, c_5); # RULE(LOAD_INT);
+	l_304 = GUARD_NOT(l_303, d_303 {R56} {%x0}, c_39); # RULE(GUARD_NOT);
+	uint8_t d_305 {R57} {%w0}, l_305 = LOAD(l_304, c_40); # RULE(LOAD_INT);
+	l_306 = IF(l_305, d_305 {R57} {%w0}); # RULE(IF_INT);
+#BB35: end=l_309, idom=BB34(11), pred(1)=[BB34]
+	l_307 = IF_TRUE(l_306, 1); # RULE(NOP:SKIPPED);
+	l_308 = RSTORE(l_307, c_65, 28); # RULE(RSTORE);
+	l_309 = IJMP(l_308, c_42, l_237); # RULE(IJMP);
+#BB36: end=l_386, idom=BB34(11), pred(1)=[BB34]
+	l_310 = IF_FALSE(l_306); # RULE(NOP:SKIPPED);
+	l_311 = RSTORE(l_310, c_65, 28); # RULE(RSTORE);
+	uintptr_t d_312, l_312 = RLOAD(l_311, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_313, l_313 = RLOAD(l_312, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_314 {R58} {%x0}, l_314 = CALL/2(l_313, c_66, d_312 {%x27}, d_313 {%x28}); # RULE(CALL);
+	l_316 = RSTORE(l_314, d_314 {R58} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_317 {R59} {%x0}, l_317 = LOAD(l_316, c_5); # RULE(LOAD_INT);
+	l_318 = GUARD_NOT(l_317, d_317 {R59} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_319, l_319 = RLOAD(l_318, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_320, l_320 = RLOAD(l_319, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_321 {R60} {%x0}, l_321 = CALL/2(l_320, c_15, d_319 {%x27}, d_320 {%x28}); # RULE(CALL);
+	l_323 = RSTORE(l_321, d_321 {R60} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_324 {R61} {%x0}, l_324 = LOAD(l_323, c_5); # RULE(LOAD_INT);
+	l_325 = GUARD_NOT(l_324, d_324 {R61} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_326, l_326 = RLOAD(l_325, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_327 = ADD(d_326 {%x27}, c_10); # RULE(ADD:FUSED:SIMPLE);
+	l_328 = STORE(l_326, d_327, c_67 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_329, l_329 = RLOAD(l_328, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_330 = ADD(d_329 {%x28}, c_25); # RULE(BINOP_INT:FUSED);
+	l_331 = RSTORE(l_329, d_330, 28); # RULE(REG_BINOP_INT);
+	uintptr_t d_332, l_332 = RLOAD(l_331, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_333 {R62} {%x0}, l_333 = CALL/2(l_332, c_68, d_326 {%x27}, d_332 {%x28}); # RULE(CALL);
+	l_335 = RSTORE(l_333, d_333 {R62} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_336 {R63} {%x0}, l_336 = LOAD(l_335, c_5); # RULE(LOAD_INT);
+	l_337 = GUARD_NOT(l_336, d_336 {R63} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_338, l_338 = RLOAD(l_337, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_339 = ADD(d_338 {%x27}, c_69); # RULE(ADD:FUSED:SIMPLE);
+	l_340 = STORE(l_338, d_339, c_70 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_341 {R64} {%x0} = ADD(d_338 {%x27}, c_10); # RULE(BINOP_INT);
+	uintptr_t d_342 {R65} {%x0}, l_342 = CALL/2(l_340, c_71, d_341 {R64} {%x0}, c_72); # RULE(CALL);
+	uintptr_t d_344, l_344 = RLOAD(l_342, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_345 = ADD(d_344 {%x27}, c_34); # RULE(ADD:FUSED:SIMPLE);
+	l_346 = STORE(l_344, d_345, d_342 {R65} {%x0}); # RULE(STORE_INT);
+	uintptr_t d_347 = ADD(d_344 {%x27}, c_33); # RULE(ADD:FUSED:SIMPLE);
+	l_348 = STORE(l_346, d_347, c_73 {%w0:load}); # RULE(STORE_INT);
+	uintptr_t d_349, l_349 = RLOAD(l_348, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_350 = ADD(d_349 {%x28}, c_25); # RULE(BINOP_INT:FUSED);
+	l_351 = RSTORE(l_349, d_350, 28); # RULE(REG_BINOP_INT);
+	uintptr_t d_352, l_352 = RLOAD(l_351, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_353 {R66} {%x0}, l_353 = CALL/2(l_352, c_74, d_344 {%x27}, d_352 {%x28}); # RULE(CALL);
+	l_355 = RSTORE(l_353, d_353 {R66} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_356 {R67} {%x0}, l_356 = LOAD(l_355, c_5); # RULE(LOAD_INT);
+	l_357 = GUARD_NOT(l_356, d_356 {R67} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_358, l_358 = RLOAD(l_357, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_359, l_359 = RLOAD(l_358, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_360 {R68} {%x0}, l_360 = CALL/2(l_359, c_75, d_358 {%x27}, d_359 {%x28}); # RULE(CALL);
+	l_362 = RSTORE(l_360, d_360 {R68} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_363 {R69} {%x0}, l_363 = LOAD(l_362, c_5); # RULE(LOAD_INT);
+	l_364 = GUARD_NOT(l_363, d_363 {R69} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_365, l_365 = RLOAD(l_364, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_366, l_366 = RLOAD(l_365, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_367 {R70} {%x0}, l_367 = CALL/2(l_366, c_74, d_365 {%x27}, d_366 {%x28}); # RULE(CALL);
+	l_369 = RSTORE(l_367, d_367 {R70} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_370 {R71} {%x0}, l_370 = LOAD(l_369, c_5); # RULE(LOAD_INT);
+	l_371 = GUARD_NOT(l_370, d_370 {R71} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_372, l_372 = RLOAD(l_371, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_373, l_373 = RLOAD(l_372, 28); # RULE(RLOAD:SKIPPED);
+	l_374 = STORE(l_373, d_372 {%x27}, d_373 {%x28}); # RULE(STORE_INT);
+	l_375 = CALL/2(l_374, c_76, c_77, c_62); # RULE(CALL);
+	uintptr_t d_377 {R72} {%x0}, l_377 = LOAD(l_375, c_5); # RULE(LOAD_INT);
+	l_378 = GUARD_NOT(l_377, d_377 {R72} {%x0}, c_6); # RULE(GUARD_NOT);
+	uintptr_t d_379, l_379 = RLOAD(l_378, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_380 = ADD(d_379 {%x28}, c_25); # RULE(BINOP_INT:FUSED);
+	l_381 = RSTORE(l_379, d_380, 28); # RULE(REG_BINOP_INT);
+	uintptr_t d_382, l_382 = RLOAD(l_381, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_383, l_383 = RLOAD(l_382, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_384, l_384 = TAILCALL/2(l_383, c_78, d_382 {%x27}, d_383 {%x28}); # RULE(TAILCALL);
+	l_386 = UNREACHABLE(l_384, null, l_309); # RULE(UNREACHABLE:SKIPPED);
+}
+
+calculate:
+     ; (lines=10, args=1, vars=3, tmps=1, ssa_vars=15)
+     ; (JIT)
+     ; native-poc/bench/sum.php:3-9
+     ; return  [long]
+     ; #0.CV0($n) NOVAL [undef]
+     ; #1.CV1($result) NOVAL [undef]
+     ; #2.CV2($i) NOVAL [undef]
+BB0:
+     ; start lines=[0-0]
+     ; to=(BB1)
+     ; level=0
+     ; children=(BB1)
+0000 #3.CV0($n) [long] RANGE[MIN..MAX] = RECV 1
+
+BB1:
+     ; recv follow entry lines=[1-3]
+     ; from=(BB0)
+     ; to=(BB3)
+     ; idom=BB0
+     ; level=1
+     ; children=(BB3)
+0001 QM_ASSIGN int(0) #1.CV1($result) NOVAL [undef] -> #4.CV1($result) [long] RANGE[0..0]
+0002 QM_ASSIGN int(0) #2.CV2($i) NOVAL [undef] -> #5.CV2($i) [long] RANGE[0..0]
+0003 JMP BB3
+
+BB2:
+     ; target lines=[4-5]
+     ; from=(BB3)
+     ; to=(BB3)
+     ; idom=BB3
+     ; level=3
+     ; loop_header=3
+     #10.CV0($n) [long] RANGE[MIN..MAX] = Pi<BB3>(#6.CV0($n) [long] RANGE[MIN..MAX] & RANGE[#8.CV2($i) [long] RANGE[0..MAX] + 1 .. ++])
+     #11.CV2($i) [long] RANGE[0..9223372036854775806] = Pi<BB3>(#8.CV2($i) [long] RANGE[0..MAX] & RANGE[-- .. #6.CV0($n) [long] RANGE[MIN..MAX] - 1])
+0004 ADD #7.CV1($result) [long, double] RANGE[0..++] #11.CV2($i) [long] RANGE[0..9223372036854775806] #7.CV1($result) [long, double] RANGE[0..++] -> #12.CV1($result) [long, double] RANGE[0..++]
+0005 PRE_INC #11.CV2($i) [long] RANGE[0..9223372036854775806] -> #13.CV2($i) [long] RANGE[1..MAX]
+
+BB3:
+     ; follow target loop_header lines=[6-7]
+     ; from=(BB1, BB2)
+     ; to=(BB2, BB4)
+     ; idom=BB1
+     ; level=2
+     ; children=(BB2, BB4)
+     #6.CV0($n) [long] RANGE[MIN..MAX] = Phi(#3.CV0($n) [long] RANGE[MIN..MAX], #10.CV0($n) [long] RANGE[MIN..MAX])
+     #7.CV1($result) [long, double] RANGE[0..++] = Phi(#4.CV1($result) [long] RANGE[0..0], #12.CV1($result) [long, double] RANGE[0..++])
+     #8.CV2($i) [long] RANGE[0..MAX] = Phi(#5.CV2($i) [long] RANGE[0..0], #13.CV2($i) [long] RANGE[1..MAX])
+0006 #9.T3 [bool] = IS_SMALLER #8.CV2($i) [long] RANGE[0..MAX] #6.CV0($n) [long] RANGE[MIN..MAX]
+0007 JMPNZ #9.T3 [bool] BB2
+
+BB4:
+     ; follow exit lines=[8-9]
+     ; from=(BB3)
+     ; idom=BB3
+     ; level=3
+0008 VERIFY_RETURN_TYPE #7.CV1($result) [long, double] RANGE[0..++] -> #14.CV1($result) [long]
+0009 RETURN #14.CV1($result) [long]
+JIT$calculate: ; final
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	uintptr_t c_4 = 0x2c;
+	uint32_t c_5 = 1;
+	uintptr_t c_6 = func *0x102f255ac(): int32_t;
+	uintptr_t c_7 = 0x130000230;
+	uintptr_t c_8 = 0x50;
+	uint8_t c_9 = 4;
+	uintptr_t c_10 = 0x8;
+	uintptr_t c_11 = 0x58;
+	uintptr_t c_12 = func *0x102cb1844(): int32_t;
+	uintptr_t c_13 = 0x1288b8fb8;
+	int64_t c_14 = 0;
+	uintptr_t c_15 = 0x60;
+	uint32_t c_16 = 4;
+	uintptr_t c_17 = 0x68;
+	uintptr_t c_18 = 0x1032ddd6e;
+	uintptr_t c_19 = 0x1288b8eb0;
+	uintptr_t c_20 = 0x130000360;
+	uintptr_t c_21 = 0x1288b8ef0;
+	uintptr_t c_22 = func *0x102cb18b8(): int32_t;
+	uintptr_t c_23 = 0x18;
+	uintptr_t c_24 = 0x1288b8f90;
+	uintptr_t c_25 = 0x1032ddf20;
+	uintptr_t c_26 = 0x10;
+	uint32_t c_27 = 5;
+	int64_t c_28 = 1;
+	uintptr_t c_29 = 0x1032ddd30;
+	uintptr_t c_30 = 0x30;
+	uintptr_t c_31 = 0x28;
+	uint32_t c_32 = 144572416;
+	uintptr_t c_33 = 0x130000400;
+	uintptr_t c_34 = 0x1032ddd10;
+	uintptr_t c_35 = 0x20;
+	uintptr_t c_36 = 0x1;
+#BB1: end=l_10, succ(2)=[BB2, BB3]
+	l_1 = START(l_160); # RULE(NOP:SKIPPED);
+	uintptr_t d_2 {R1} {%x0} = PARAM(l_1, "execute_data", 1); # RULE(PARAM);
+	uintptr_t d_3 {R2} {%x1} = PARAM(l_1, "opline", 2); # RULE(PARAM);
+	l_4 = RSTORE(l_1, d_2 {R1} {%x0}, 27); # RULE(RSTORE);
+	l_5 = RSTORE(l_4, d_3 {R2} {%x1}, 28); # RULE(RSTORE);
+	uintptr_t d_6, l_6 = RLOAD(l_5, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_7 = ADD(d_6 {%x27}, c_4); # RULE(ADD:FUSED:SIMPLE);
+	uint32_t d_8 {R3} {%w0}, l_8 = LOAD(l_6, d_7); # RULE(LOAD_INT);
+	bool d_9 = GE(d_8 {R3} {%w0}, c_5); # RULE(CMP_INT:FUSED);
+	l_10 = IF(l_8, d_9); # RULE(CMP_AND_BRANCH_INT);
+#BB2: end=l_16, idom=BB1(1), pred(1)=[BB1]
+	l_11 = IF_FALSE(l_10, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_12, l_12 = RLOAD(l_11, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_13, l_13 = RLOAD(l_12, 28); # RULE(RLOAD:SKIPPED);
+	l_14 = STORE(l_13, d_12 {%x27}, d_13 {%x28}); # RULE(STORE_INT);
+	l_15 = CALL/1(l_14, c_6, d_12 {%x27}); # RULE(CALL);
+	l_16 = IJMP(l_15, c_7); # RULE(IJMP);
+#BB3: end=l_22, idom=BB1(1), pred(1)=[BB1], succ(2)=[BB4, BB5]
+	l_17 = IF_TRUE(l_10); # RULE(NOP:SKIPPED);
+	uintptr_t d_18, l_18 = RLOAD(l_17, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_19 = ADD(d_18 {%x27}, c_11); # RULE(ADD:FUSED:SIMPLE);
+	uint8_t d_20 {R4} {%w0}, l_20 = LOAD(l_18, d_19); # RULE(LOAD_INT);
+	bool d_21 = EQ(d_20 {R4} {%w0}, c_9); # RULE(CMP_INT:FUSED);
+	l_22 = IF(l_20, d_21); # RULE(CMP_AND_BRANCH_INT);
+#BB4: end=l_24, idom=BB3(2), pred(1)=[BB3], succ(1)=[BB6]
+	l_23 = IF_TRUE(l_22); # RULE(NOP:SKIPPED);
+	l_24 = END(l_23); # RULE(END);
+#BB5: end=l_33, idom=BB3(2), pred(1)=[BB3], succ(1)=[BB6]
+	l_25 = IF_FALSE(l_22, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_26 {R5} {%x0} = ADD(d_18 {%x27}, c_8); # RULE(BINOP_INT);
+	uintptr_t d_27, l_27 = RLOAD(l_25, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_28, l_28 = RLOAD(l_27, 28); # RULE(RLOAD:SKIPPED);
+	l_29 = STORE(l_28, d_27 {%x27}, d_28 {%x28}); # RULE(STORE_INT);
+	bool d_30 {R6} {%w0}, l_30 = CALL/2(l_29, c_12, d_26 {R5} {%x0}, c_13); # RULE(CALL);
+	l_32 = GUARD(l_30, d_30 {R6} {%w0}, c_7); # RULE(GUARD);
+	l_33 = END(l_32); # RULE(END);
+#BB6: end=l_35, idom=BB3(2), pred(2)=[BB5, BB4], succ(2)=[BB7, BB8]
+	l_34 = MERGE(l_33, l_24); # RULE(NOP:SKIPPED);
+	l_35 = END(l_34); # RULE(END);
+#BB7: end=l_39, idom=BB6(3), pred(1)=[BB6], succ(1)=[BB8]
+	l_36 = ENTRY(l_35, 1); # RULE(NOP:SKIPPED);
+	l_37 = RSTORE(l_36, d_2 {R1} {%x0}, 27); # RULE(RSTORE);
+	l_38 = RSTORE(l_37, d_3 {R2} {%x1}, 28); # RULE(RSTORE);
+	l_39 = END(l_38); # RULE(END);
+#BB8: end=l_46, idom=BB6(3), pred(2)=[BB7, BB6], succ(1)=[BB9]
+	l_40 = MERGE(l_39, l_35); # RULE(NOP:SKIPPED);
+	uintptr_t d_41, l_41 = RLOAD(l_40, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_42 = ADD(d_41 {%x27}, c_15); # RULE(ADD:FUSED:SIMPLE);
+	l_43 = STORE(l_41, d_42, c_14); # RULE(STORE_INT);
+	uintptr_t d_44 = ADD(d_41 {%x27}, c_17); # RULE(ADD:FUSED:SIMPLE);
+	l_45 = STORE(l_43, d_44, c_16 {%w0:load}); # RULE(STORE_INT);
+	l_46 = END(l_45); # RULE(END);
+	# DESSA MOV c_14 -> d_48 {R7} {%x0}
+#BB9: end=l_50, idom=BB8(4), loop=HDR(1), pred(2)=[BB8, BB24], succ(2)=[BB10, BB11]
+	l_47 = LOOP_BEGIN(l_46, l_139); # RULE(NOP:SKIPPED);
+	int64_t d_48 {R7} {%x0} = PHI(l_47, c_14, d_138 {R7} {%x0}); # BIND(0x70); RULE(PHI);
+	uint8_t d_49 {R8} {%w1}, l_49 = LOAD(l_47, c_18); # RULE(LOAD_INT);
+	l_50 = IF(l_49, d_49 {R8} {%w1}); # RULE(IF_INT);
+#BB10: end=l_53, idom=BB9(5), pred(1)=[BB9]
+	l_51 = IF_TRUE(l_50, 1); # RULE(NOP:SKIPPED);
+	l_52 = RSTORE(l_51, c_19, 28); # RULE(RSTORE);
+	l_53 = IJMP(l_52, c_20, l_16); # RULE(IJMP);
+#BB11: end=l_59, idom=BB9(5), loop=BB9(1), pred(1)=[BB9], succ(2)=[BB12, BB18]
+	l_54 = IF_FALSE(l_50); # RULE(NOP:SKIPPED);
+	uintptr_t d_55, l_55 = RLOAD(l_54, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_56 = ADD(d_55 {%x27}, c_8); # RULE(ADD:FUSED:SIMPLE);
+	int64_t d_57 {R9} {%x1}, l_57 = LOAD(l_55, d_56); # BIND(0x50); RULE(LOAD_INT);
+	bool d_58 = GT(d_57 {R9} {%x1}, d_48 {R7} {%x0}); # RULE(CMP_INT:FUSED);
+	l_59 = IF(l_57, d_58); # RULE(CMP_AND_BRANCH_INT);
+#BB12: end=l_65, idom=BB11(6), pred(1)=[BB11], succ(2)=[BB13, BB14]
+	l_60 = IF_FALSE(l_59); # RULE(NOP:SKIPPED);
+	uintptr_t d_61, l_61 = RLOAD(l_60, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_62 = ADD(d_61 {%x27}, c_17); # RULE(ADD:FUSED:SIMPLE);
+	uint8_t d_63 {R10} {%w0}, l_63 = LOAD(l_61, d_62); # RULE(LOAD_INT);
+	bool d_64 = EQ(d_63 {R10} {%w0}, c_9); # RULE(CMP_INT:FUSED);
+	l_65 = IF(l_63, d_64); # RULE(CMP_AND_BRANCH_INT);
+#BB13: end=l_67, idom=BB12(7), pred(1)=[BB12], succ(1)=[BB15]
+	l_66 = IF_TRUE(l_65); # RULE(NOP:SKIPPED);
+	l_67 = END(l_66); # RULE(END);
+#BB14: end=l_78, idom=BB12(7), pred(1)=[BB12], succ(1)=[BB15]
+	l_68 = IF_FALSE(l_65, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_69, l_69 = RLOAD(l_68, 27); # RULE(RLOAD:SKIPPED);
+	l_70 = STORE(l_69, d_69 {%x27}, c_21 {%x0:load}); # RULE(STORE_INT);
+	uintptr_t d_71 {R11} {%x0} = ADD(d_69 {%x27}, c_15); # RULE(BINOP_INT);
+	uintptr_t d_72 = ADD(d_69 {%x27}, c_23); # RULE(ADD:FUSED:SIMPLE);
+	uintptr_t d_73 {R12} {%x1}, l_73 = LOAD(l_70, d_72); # RULE(LOAD_INT);
+	l_74 = CALL/3(l_73, c_22, d_71 {R11} {%x0}, d_73 {R12} {%x1}, c_24); # RULE(CALL);
+	uintptr_t d_76 {R13} {%x0}, l_76 = LOAD(l_74, c_25); # RULE(LOAD_INT);
+	l_77 = GUARD_NOT(l_76, d_76 {R13} {%x0}, c_7); # RULE(GUARD_NOT);
+	l_78 = END(l_77); # RULE(END);
+#BB15: end=l_83, idom=BB12(7), pred(2)=[BB14, BB13], succ(2)=[BB16, BB17]
+	l_79 = MERGE(l_78, l_67); # RULE(NOP:SKIPPED);
+	uintptr_t d_80, l_80 = RLOAD(l_79, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_81 = ADD(d_80 {%x27}, c_26); # RULE(ADD:FUSED:SIMPLE);
+	uintptr_t d_82 {R14} {%x0}, l_82 = LOAD(l_80, d_81); # RULE(LOAD_INT);
+	l_83 = IF(l_82, d_82 {R14} {%x0}); # RULE(IF_INT);
+#BB16: end=l_85, idom=BB15(8), pred(1)=[BB15], succ(1)=[BB25]
+	l_84 = IF_FALSE(l_83, 1); # RULE(NOP:SKIPPED);
+	l_85 = END(l_84); # RULE(END);
+#BB17: end=l_93, idom=BB15(8), pred(1)=[BB15], succ(1)=[BB25]
+	l_86 = IF_TRUE(l_83); # RULE(NOP:SKIPPED);
+	uintptr_t d_87, l_87 = RLOAD(l_86, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_88 = ADD(d_87 {%x27}, c_15); # RULE(ADD:FUSED:SIMPLE);
+	int64_t d_89 {R15} {%x1}, l_89 = LOAD(l_87, d_88); # RULE(LOAD_INT);
+	l_90 = STORE(l_89, d_82 {R14} {%x0}, d_89 {R15} {%x1}); # RULE(STORE_INT);
+	uintptr_t d_91 = ADD(d_82 {R14} {%x0}, c_10); # RULE(ADD:FUSED:SIMPLE);
+	l_92 = STORE(l_90, d_91, c_16 {%w1:load}); # RULE(STORE_INT);
+	l_93 = END(l_92); # RULE(END);
+#BB18: end=l_103, idom=BB11(6), loop=BB9(1), pred(1)=[BB11], succ(2)=[BB19, BB23]
+	l_94 = IF_TRUE(l_59); # RULE(NOP:SKIPPED);
+	uintptr_t d_95, l_95 = RLOAD(l_94, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_96 = ADD(d_95 {%x27}, c_8); # RULE(ADD:FUSED:SIMPLE);
+	l_97 = STORE(l_95, d_96, d_57 {R9} {%x1}); # RULE(STORE_INT);
+	uintptr_t d_98 = ADD(d_95 {%x27}, c_11); # RULE(ADD:FUSED:SIMPLE);
+	l_99 = STORE(l_97, d_98, c_16 {%w1:load}); # RULE(STORE_INT);
+	uintptr_t d_100 = ADD(d_95 {%x27}, c_17); # RULE(ADD:FUSED:SIMPLE);
+	uint8_t d_101 {R16} {%w1}, l_101 = LOAD(l_99, d_100); # RULE(LOAD_INT);
+	bool d_102 = EQ(d_101 {R16} {%w1}, c_9); # RULE(CMP_INT:FUSED);
+	l_103 = IF(l_101, d_102); # RULE(CMP_AND_BRANCH_INT);
+#BB19: end=l_110, idom=BB18(7), loop=BB9(1), pred(1)=[BB18], succ(2)=[BB20, BB21]
+	l_104 = IF_TRUE(l_103); # RULE(NOP:SKIPPED);
+	uintptr_t d_105, l_105 = RLOAD(l_104, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_106 = ADD(d_105 {%x27}, c_15); # RULE(ADD:FUSED:SIMPLE);
+	int64_t d_107 {R17} {%x1}, l_107 = LOAD(l_105, d_106); # RULE(LOAD_INT);
+	int64_t d_108 {R18} {%x1} = ADD_OV(d_107 {R17} {%x1}, d_48 {R7} {%x0}); # RULE(BINOP_INT);
+	bool d_109 = OVERFLOW(d_108 {R18} {%x1}); # RULE(OVERFLOW:FUSED:SIMPLE);
+	l_110 = IF(l_107, d_109); # RULE(OVERFLOW_AND_BRANCH);
+#BB20: end=l_115, idom=BB19(8), loop=BB9(1), pred(1)=[BB19], succ(1)=[BB22]
+	l_111 = IF_FALSE(l_110); # RULE(NOP:SKIPPED);
+	uintptr_t d_112, l_112 = RLOAD(l_111, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_113 = ADD(d_112 {%x27}, c_15); # RULE(ADD:FUSED:SIMPLE);
+	l_114 = STORE(l_112, d_113, d_108 {R18} {%x1}); # RULE(STORE_INT);
+	l_115 = END(l_114); # RULE(END);
+#BB21: end=l_126, idom=BB19(8), loop=BB9(1), pred(1)=[BB19], succ(1)=[BB22]
+	l_116 = IF_TRUE(l_110, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_117, l_117 = RLOAD(l_116, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_118 = ADD(d_117 {%x27}, c_15); # RULE(ADD:FUSED:SIMPLE);
+	int64_t d_119 {R19} {%x1}, l_119 = LOAD(l_117, d_118); # RULE(LOAD_INT);
+	double d_120 {R20} {%d0} = INT2FP(d_119 {R19} {%x1}); # RULE(INT2FP);
+	double d_121 {R21} {%d1} = INT2FP(d_48 {R7} {%x0}); # RULE(INT2FP);
+	double d_122 {R22} {%d0} = ADD(d_121 {R21} {%d1}, d_120 {R20} {%d0}); # RULE(BINOP_FP);
+	l_123 = STORE(l_119, d_118, d_122 {R22} {%d0}); # RULE(STORE_FP);
+	uintptr_t d_124 = ADD(d_117 {%x27}, c_17); # RULE(ADD:FUSED:SIMPLE);
+	l_125 = STORE(l_123, d_124, c_27 {%w1:load}); # RULE(STORE_INT);
+	l_126 = END(l_125); # RULE(END);
+#BB22: end=l_128, idom=BB19(8), loop=BB9(1), pred(2)=[BB21, BB20], succ(1)=[BB24]
+	l_127 = MERGE(l_126, l_115); # RULE(NOP:SKIPPED);
+	l_128 = END(l_127); # RULE(END);
+#BB23: end=l_136, idom=BB18(7), loop=BB9(1), pred(1)=[BB18], succ(1)=[BB24]
+	l_129 = IF_FALSE(l_103, 1); # RULE(NOP:SKIPPED);
+	uintptr_t d_130, l_130 = RLOAD(l_129, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_131 = ADD(d_130 {%x27}, c_15); # RULE(ADD:FUSED:SIMPLE);
+	double d_132 {R23} {%d0}, l_132 = LOAD(l_130, d_131); # RULE(LOAD_FP);
+	double d_133 {R24} {%d1} = INT2FP(d_48 {R7} {%x0}); # RULE(INT2FP);
+	double d_134 {R25} {%d0} = ADD(d_133 {R24} {%d1}, d_132 {R23} {%d0}); # RULE(BINOP_FP);
+	l_135 = STORE(l_132, d_131, d_134 {R25} {%d0}); # RULE(STORE_FP);
+	l_136 = END(l_135); # RULE(END);
+#BB24: end=l_139, idom=BB18(7), loop=BB9(1), pred(2)=[BB22, BB23], succ(1)=[BB9]
+	l_137 = MERGE(l_128, l_136); # RULE(NOP:SKIPPED);
+	int64_t d_138 {R7} {%x0} = ADD(d_48 {R7} {%x0}, c_28); # BIND(0x70); RULE(BINOP_INT);
+	l_139 = LOOP_END(l_137); # RULE(LOOP_END);
+#BB25: end=l_160, idom=BB15(8), pred(2)=[BB16, BB17]
+	l_140 = MERGE(l_85, l_93); # RULE(NOP:SKIPPED);
+	uintptr_t d_141, l_141 = RLOAD(l_140, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_142 = ADD(d_141 {%x27}, c_30); # RULE(ADD:FUSED:SIMPLE);
+	uintptr_t d_143 {R26} {%x0}, l_143 = LOAD(l_141, d_142); # RULE(LOAD_INT);
+	l_144 = STORE(l_143, c_29 {%x1:load}, d_143 {R26} {%x0}); # RULE(STORE_INT);
+	uintptr_t d_145 = ADD(d_141 {%x27}, c_31); # RULE(ADD:FUSED:SIMPLE);
+	uint32_t d_146 {R27} {%w0}, l_146 = LOAD(l_144, d_145); # RULE(LOAD_INT);
+	uint32_t d_147 {R28} {%w0} = AND(d_146 {R27} {%w0}, c_32 {%w1:load}); # RULE(BINOP_INT);
+	l_148 = GUARD_NOT(l_146, d_147 {R28} {%w0}, c_33); # RULE(GUARD_NOT);
+	l_149 = STORE(l_148, c_34 {%x0:load}, d_141 {%x27}); # RULE(STORE_INT);
+	uintptr_t d_150 {R29} {%x0}, l_150 = LOAD(l_149, d_142); # RULE(LOAD_INT);
+	l_151 = RSTORE(l_150, d_150 {R29} {%x0}, 27); # RULE(RSTORE);
+	uintptr_t d_152, l_152 = RLOAD(l_151, 27); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_153 {R30} {%x0}, l_153 = LOAD(l_152, d_152 {%x27}); # RULE(LOAD_INT);
+	l_154 = RSTORE(l_153, d_153 {R30} {%x0}, 28); # RULE(RSTORE);
+	uintptr_t d_155, l_155 = RLOAD(l_154, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_156 = ADD(d_155 {%x28}, c_35); # RULE(BINOP_INT:FUSED);
+	l_157 = RSTORE(l_155, d_156, 28); # RULE(REG_BINOP_INT);
+	uintptr_t d_158, l_158 = RLOAD(l_157, 28); # RULE(RLOAD:SKIPPED);
+	uintptr_t d_159 {R31} {%x0} = OR(d_158 {%x28}, c_36); # RULE(BINOP_INT);
+	l_160 = RETURN(l_158, d_159 {R31} {%x0}, l_53); # RULE(RETURN_INT);
+}
+result=499500 kernel_ms=0.001167

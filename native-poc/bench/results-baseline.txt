@@ -1,0 +1,27 @@
+.........................
+workload config           kernel_ms    wall_ms     rss_mb
+sum      php-interp          1467.3       1470        6.3
+sum      php-opcache         1323.1       1320        8.9
+sum      php-tracing           94.6        100        9.7
+sum      php-function         158.5        160        9.5
+sum      c-O2                   0.0          0        1.0
+mix      php-interp          3029.0       3030        6.3
+mix      php-opcache         2590.5       2590        8.8
+mix      php-tracing          255.4        260        9.7
+mix      php-function         296.7        300        9.6
+mix      c-O2                 251.5        250        1.0
+mandel   php-interp          3772.1       3770        6.3
+mandel   php-opcache         2551.0       2550        8.7
+mandel   php-tracing          298.1        300        9.7
+mandel   php-function         295.0        300        9.7
+mandel   c-O2                 242.0        240        1.0
+fib      php-interp          3628.2       3630        6.3
+fib      php-opcache         3869.8       3870        8.9
+fib      php-tracing          686.4        690        9.8
+fib      php-function         849.0        850        9.6
+fib      c-O2                 119.1        120        1.0
+sieve    php-interp          1402.5       1400      311.4
+sieve    php-opcache         1177.3       1180      314.0
+sieve    php-tracing          436.5        440      314.9
+sieve    php-function         618.3        620      314.7
+sieve    c-O2                  63.1         60       20.1

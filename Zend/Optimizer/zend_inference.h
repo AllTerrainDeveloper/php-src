@@ -217,6 +217,59 @@ BEGIN_EXTERN_C()
 
 ZEND_API void zend_ssa_find_false_dependencies(const zend_op_array *op_array, const zend_ssa *ssa);
 ZEND_API void zend_ssa_find_sccs(const zend_op_array *op_array, zend_ssa *ssa);
+/* Native execution proof of concept: true if opline is int arithmetic whose result
+ * goes straight into a typed int local (the next opcode verifies that local). In
+ * that case an overflow can never survive: the verification throws. */
+static zend_always_inline bool zend_native_int_overflow_throws(const zend_op *opline)
+{
+	const zend_op *next = opline + 1;
+
+	if (next->opcode != ZEND_VERIFY_LOCAL_TYPE || next->extended_value != MAY_BE_LONG) {
+		return false;
+	}
+	switch (opline->opcode) {
+		case ZEND_ADD:
+		case ZEND_SUB:
+		case ZEND_MUL:
+			return opline->result_type == IS_CV && opline->result.var == next->op1.var;
+		case ZEND_ASSIGN_OP:
+			return (opline->extended_value == ZEND_ADD
+			     || opline->extended_value == ZEND_SUB
+			     || opline->extended_value == ZEND_MUL)
+			 /* the function JIT only compiles the result-less form inline */
+			 && opline->result_type == IS_UNUSED
+			 && opline->op1_type == IS_CV && opline->op1.var == next->op1.var;
+		case ZEND_PRE_INC:
+		case ZEND_PRE_DEC:
+		case ZEND_POST_INC:
+		case ZEND_POST_DEC:
+			return opline->op1_type == IS_CV && opline->op1.var == next->op1.var;
+		default:
+			return false;
+	}
+}
+
+/* Int arithmetic whose result is int unless it overflows. */
+static zend_always_inline bool zend_native_int_arithmetic(const zend_op *opline)
+{
+	switch (opline->opcode) {
+		case ZEND_ADD:
+		case ZEND_SUB:
+		case ZEND_MUL:
+		case ZEND_PRE_INC:
+		case ZEND_PRE_DEC:
+		case ZEND_POST_INC:
+		case ZEND_POST_DEC:
+			return true;
+		case ZEND_ASSIGN_OP:
+			return opline->extended_value == ZEND_ADD
+			    || opline->extended_value == ZEND_SUB
+			    || opline->extended_value == ZEND_MUL;
+		default:
+			return false;
+	}
+}
+
 ZEND_API zend_result zend_ssa_inference(zend_arena **raena, const zend_op_array *op_array, const zend_script *script, zend_ssa *ssa, zend_long optimization_level);
 
 ZEND_API uint32_t zend_array_element_type(uint32_t t1, uint8_t op_type, bool write, bool insert);

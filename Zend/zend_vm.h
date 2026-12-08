@@ -27,6 +27,12 @@ BEGIN_EXTERN_C()
 
 ZEND_API void ZEND_FASTCALL zend_vm_set_opcode_handler(zend_op* opcode);
 ZEND_API void ZEND_FASTCALL zend_vm_set_opcode_handler_ex(zend_op* opcode, uint32_t op1_info, uint32_t op2_info, uint32_t res_info);
+/* Native execution proof of concept: gives a write to a typed local that is followed
+ * by its ZEND_VERIFY_LOCAL_TYPE a handler that also does the check and skips it.
+ * opline must be followed by another opline of the same op_array. The JIT turns
+ * this off: it lays out code per opline and relies on the regular handlers. */
+ZEND_API extern bool zend_native_fuse_verify;
+ZEND_API void zend_native_fuse_verify_handler(zend_op *opline);
 ZEND_API void ZEND_FASTCALL zend_serialize_opcode_handler(zend_op *op);
 ZEND_API void ZEND_FASTCALL zend_deserialize_opcode_handler(zend_op *op);
 ZEND_API const void* ZEND_FASTCALL zend_get_opcode_handler_func(const zend_op *op);

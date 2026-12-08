@@ -382,6 +382,27 @@ static zval* ZEND_FASTCALL zend_jit_symtable_lookup_w(HashTable *ht, zend_string
 	return zend_hash_lookup(ht, str);
 }
 
+/* Native execution proof of concept: EX(opline) is the ZEND_VERIFY_LOCAL_TYPE that
+ * follows the overflowing arithmetic. */
+static ZEND_COLD void ZEND_FASTCALL zend_jit_native_int_overflow_helper(void)
+{
+	zend_execute_data *execute_data = EG(current_execute_data);
+
+	zend_verify_local_type_error(&EX(func)->op_array, EX(opline), "float");
+}
+
+/* Native execution proof of concept: EX(opline) is the typed array read or write
+ * whose index is out of range. */
+static ZEND_COLD void ZEND_FASTCALL zend_jit_native_array_index_helper(zend_long idx)
+{
+	zend_execute_data *execute_data = EG(current_execute_data);
+	const zend_op *opline = EX(opline);
+	zval dim;
+
+	ZVAL_LONG(&dim, idx);
+	zend_native_array_error(&EX(func)->op_array, opline, EX_VAR(opline->op1.var), &dim, NULL);
+}
+
 static int ZEND_FASTCALL zend_jit_undefined_op_helper(uint32_t var)
 {
 	const zend_execute_data *execute_data = EG(current_execute_data);

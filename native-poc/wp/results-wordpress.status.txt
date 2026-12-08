@@ -1,0 +1,11 @@
+stock, no opcache                      {"php":"8.7.0-dev","opcache":false,"jit":"off","native_execution":false,"variant":"plain"}
+stock, opcache                         {"php":"8.7.0-dev","opcache":true,"jit":"off","native_execution":false,"variant":"plain"}
+stock, opcache + tracing JIT           {"php":"8.7.0-dev","opcache":true,"jit":"tracing","native_execution":false,"variant":"plain"}
+stock, opcache + function JIT          {"php":"8.7.0-dev","opcache":true,"jit":"function","native_execution":false,"variant":"plain"}
+patched, opcache (switch off)          {"php":"8.7.0-dev","opcache":true,"jit":"off","native_execution":"0","variant":"plain"}
+patched, function JIT (switch off)     {"php":"8.7.0-dev","opcache":true,"jit":"function","native_execution":"0","variant":"plain"}
+native, no opcache                     {"php":"8.7.0-dev","opcache":false,"jit":"off","native_execution":"1","variant":"plain"}
+native, opcache                        {"php":"8.7.0-dev","opcache":true,"jit":"off","native_execution":"1","variant":"plain"}
+native, opcache + tracing JIT          {"php":"8.7.0-dev","opcache":true,"jit":"tracing","native_execution":"1","variant":"plain"}
+native, opcache + function JIT         {"php":"8.7.0-dev","opcache":true,"jit":"function","native_execution":"1","variant":"plain"}
+native, function JIT, typed plugin     {"php":"8.7.0-dev","opcache":true,"jit":"function","native_execution":"1","variant":"typed"}

@@ -137,6 +137,7 @@ struct _zend_compiler_globals {
 	const zend_encoding **script_encoding_list;
 	size_t script_encoding_list_size;
 	bool multibyte;
+	bool native_execution; /* zend.native_execution: compile every file in native execution mode */
 	bool detect_unicode;
 	bool encoding_declared;
 	bool interned_strings_fallible;

@@ -106,6 +106,12 @@ ZEND_API zend_never_inline ZEND_COLD void zend_verify_return_error(
 		const zend_function *zf, const zval *value);
 ZEND_API zend_never_inline ZEND_COLD void zend_verify_never_error(
 		const zend_function *zf);
+ZEND_API zend_never_inline ZEND_COLD void zend_verify_local_type_error(
+		const zend_op_array *op_array, const zend_op *opline, const char *given_type);
+ZEND_API zend_never_inline void zend_native_array_init(
+		const zend_op_array *op_array, const zend_op *opline, zval *var, zval *size, zval *fill);
+ZEND_API zend_never_inline ZEND_COLD void zend_native_array_error(
+		const zend_op_array *op_array, const zend_op *opline, const zval *var, const zval *dim, const zval *value);
 ZEND_API bool zend_verify_ref_array_assignable(zend_reference *ref);
 ZEND_API bool zend_check_user_type_slow(
 		const zend_type *type, zval *arg, const zend_reference *ref, bool current_frame);

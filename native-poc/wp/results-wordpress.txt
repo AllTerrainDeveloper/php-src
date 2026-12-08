@@ -1,0 +1,15 @@
+
+Deprecated: The predefined locally scoped $http_response_header variable is deprecated, call http_get_last_response_headers() instead in native-poc/wp/bench.php on line 47
+configuration                             home ms    post ms compute ms  checks
+stock, no opcache                          144.12     145.44     224.92  same output, no PHP errors
+stock, opcache                              38.32      39.94     110.63  same output, no PHP errors
+stock, opcache + tracing JIT                32.11      33.45     105.16  same output, no PHP errors
+stock, opcache + function JIT               33.44      35.72      46.64  same output, no PHP errors
+patched, opcache (switch off)               39.20      40.63     108.01  same output, no PHP errors
+patched, function JIT (switch off)          33.29      35.30      44.93  same output, no PHP errors
+native, no opcache                         148.85     153.94     224.97  same output, no PHP errors
+native, opcache                             39.37      40.44     108.20  same output, no PHP errors
+native, opcache + tracing JIT               31.96      33.31     102.62  same output, no PHP errors
+native, opcache + function JIT              34.21      37.88      30.72  same output, no PHP errors
+native, function JIT, typed plugin          34.43      36.82      29.62  same output, no PHP errors
+requests per measurement: 200, rounds: 3 (median of the means); logs: (temporary directory)

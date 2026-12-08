@@ -93,7 +93,8 @@ zend_result zend_dfa_analyze_op_array(zend_op_array *op_array, zend_optimizer_ct
 
 	zend_ssa_find_sccs(op_array, ssa);
 
-	if (zend_ssa_inference(&ctx->arena, op_array, ctx->script, ssa, ctx->optimization_level) == FAILURE) {
+	if (zend_ssa_inference(&ctx->arena, op_array, ctx->script, ssa,
+			ctx->optimization_level & ~ZEND_OPTIMIZER_NATIVE_FLAGS) == FAILURE) {
 		return FAILURE;
 	}
 
@@ -1094,6 +1095,27 @@ void zend_dfa_optimize_op_array(zend_op_array *op_array, zend_optimizer_ctx *ctx
 			if (ZEND_FUNC_INFO(op_array)) {
 				if (zend_dfa_optimize_calls(op_array, ssa)) {
 					remove_nops = 1;
+				}
+			}
+
+			/* Native execution proof of concept: drop the checks on typed locals
+			 * that type inference has already proven. */
+			if (ssa->var_info) {
+				for (uint32_t n = 0; n < op_array->last; n++) {
+					opline = op_array->opcodes + n;
+					ssa_op = ssa->ops + n;
+					if (opline->opcode == ZEND_VERIFY_LOCAL_TYPE
+					 && ssa_op->op1_use >= 0
+					 && ssa_op->op1_def >= 0) {
+						uint32_t type = ssa->var_info[ssa_op->op1_use].type
+							& (MAY_BE_ANY|MAY_BE_UNDEF|MAY_BE_REF);
+
+						if (type && !(type & ~opline->extended_value)) {
+							zend_ssa_rename_defs_of_instr(ssa, ssa_op);
+							zend_ssa_remove_instr(ssa, opline, ssa_op);
+							remove_nops = 1;
+						}
+					}
 				}
 			}
 			if (ctx->debug_level & ZEND_DUMP_AFTER_PASS_8) {

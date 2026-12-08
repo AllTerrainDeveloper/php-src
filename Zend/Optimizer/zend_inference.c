@@ -1337,6 +1337,7 @@ ZEND_API bool zend_inference_propagate_range(const zend_op_array *op_array, cons
 			}
 			break;
 		case ZEND_SEND_VAR:
+		case ZEND_VERIFY_LOCAL_TYPE:
 			if (ssa_op->op1_def == var) {
 				if (ssa_op->op1_def >= 0) {
 					if (OP1_HAS_RANGE()) {
@@ -2592,6 +2593,19 @@ static zend_always_inline zend_result _zend_update_type_info(
 		return SUCCESS;
 	}
 
+	/* Native execution proof of concept: int arithmetic that feeds a typed int
+	 * local cannot leave a float behind; the JIT throws on overflow instead. */
+	uint32_t native_strip = 0;
+	if ((((optimization_level & ZEND_OPTIMIZER_NATIVE_INT_OVERFLOW)
+	   && zend_native_int_overflow_throws(opline))
+	  || ((optimization_level & ZEND_OPTIMIZER_NATIVE_NO_INT_OVERFLOW)
+	   && zend_native_int_arithmetic(opline)))
+	 && !(t1 & ((MAY_BE_ANY|MAY_BE_UNDEF|MAY_BE_REF) - MAY_BE_LONG))
+	 && (opline->op2_type == IS_UNUSED
+	  || !(t2 & ((MAY_BE_ANY|MAY_BE_UNDEF|MAY_BE_REF) - MAY_BE_LONG)))) {
+		native_strip = MAY_BE_DOUBLE;
+	}
+
 	switch (opline->opcode) {
 		case ZEND_ADD:
 		case ZEND_SUB:
@@ -2606,7 +2620,26 @@ static zend_always_inline zend_result _zend_update_type_info(
 		case ZEND_SR:
 		case ZEND_CONCAT:
 			tmp = binary_op_result_type(ssa, opline->opcode, t1, t2, ssa_op->result_def, optimization_level);
+			tmp &= ~native_strip;
 			UPDATE_SSA_TYPE(tmp, ssa_op->result_def);
+			break;
+		case ZEND_NATIVE_ARRAY_INIT:
+			/* the raw element buffer lives in a string only these opcodes can reach */
+			UPDATE_SSA_TYPE(MAY_BE_STRING|MAY_BE_RC1|MAY_BE_RCN, ssa_op->op1_def);
+			break;
+		case ZEND_NATIVE_ARRAY_FETCH:
+			UPDATE_SSA_TYPE(opline->extended_value, ssa_op->result_def);
+			break;
+		case ZEND_NATIVE_ARRAY_ASSIGN:
+			break;
+		case ZEND_VERIFY_LOCAL_TYPE:
+			if (t1 & MAY_BE_REF) {
+				/* The value can change through the reference at any time. */
+				tmp = t1;
+			} else {
+				tmp = opline->extended_value;
+			}
+			UPDATE_SSA_TYPE(tmp, ssa_op->op1_def);
 			break;
 		case ZEND_BW_NOT:
 			tmp = 0;
@@ -2782,6 +2815,7 @@ static zend_always_inline zend_result _zend_update_type_info(
 			tmp |= binary_op_result_type(
 				ssa, opline->extended_value, t1, t2,
 				opline->opcode == ZEND_ASSIGN_OP ? ssa_op->op1_def : -1, optimization_level);
+			tmp &= ~native_strip;
 			if (tmp & (MAY_BE_STRING|MAY_BE_ARRAY)) {
 				tmp |= MAY_BE_RC1 | MAY_BE_RCN;
 			}
@@ -2923,6 +2957,7 @@ static zend_always_inline zend_result _zend_update_type_info(
 				}
 				tmp |= t1 & (MAY_BE_FALSE | MAY_BE_TRUE | MAY_BE_OBJECT);
 			}
+			tmp &= ~native_strip;
 			if (ssa_op->result_def >= 0) {
 				UPDATE_SSA_TYPE(tmp, ssa_op->result_def);
 			}
@@ -2985,6 +3020,7 @@ static zend_always_inline zend_result _zend_update_type_info(
 				}
 				tmp |= t1 & (MAY_BE_FALSE | MAY_BE_TRUE | MAY_BE_RESOURCE | MAY_BE_ARRAY | MAY_BE_OBJECT | MAY_BE_ARRAY_OF_ANY | MAY_BE_ARRAY_OF_REF | MAY_BE_ARRAY_KEY_ANY);
 			}
+			tmp &= ~native_strip;
 			if (ssa_op->op1_def >= 0) {
 				UPDATE_SSA_TYPE(tmp, ssa_op->op1_def);
 			}
