@@ -44,6 +44,17 @@
 
 #define ZEND_OPTIMIZER_NARROW_TO_DOUBLE		(1<<17)  /* try to narrow long constant assignments to double */
 
+/* Native execution proof of concept (set by the function JIT only): arithmetic on
+ * a typed int local throws on overflow instead of producing a float. This must
+ * never be set for the interpreter's own optimization passes, so it lives outside
+ * the bits of opcache.optimization_level and every other caller masks it off. */
+#define ZEND_OPTIMIZER_NATIVE_INT_OVERFLOW	(Z_L(1)<<31)
+/* Same idea for the direct-call clones of pure scalar functions: they bail out on
+ * any int overflow, so int arithmetic always yields int there (64-bit only). */
+#define ZEND_OPTIMIZER_NATIVE_NO_INT_OVERFLOW	(Z_L(1)<<32)
+#define ZEND_OPTIMIZER_NATIVE_FLAGS \
+	(ZEND_OPTIMIZER_NATIVE_INT_OVERFLOW|ZEND_OPTIMIZER_NATIVE_NO_INT_OVERFLOW)
+
 #define ZEND_OPTIMIZER_ALL_PASSES	0x7FFFFFFF
 
 #define DEFAULT_OPTIMIZATION_LEVEL  "0x7FFEBFFF"

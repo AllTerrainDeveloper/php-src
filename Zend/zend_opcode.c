@@ -1087,6 +1087,52 @@ ZEND_API void zend_recalc_live_ranges(
 	zend_calc_live_ranges(op_array, needs_live_range);
 }
 
+ZEND_API bool zend_native_fuse_verify = true;
+
+ZEND_API void zend_native_fuse_verify_handler(zend_op *opline)
+{
+	zend_op fused;
+
+	if (!zend_native_fuse_verify || (opline+1)->opcode != ZEND_VERIFY_LOCAL_TYPE) {
+		return;
+	}
+
+	fused = *opline;
+	if (opline->opcode == ZEND_ADD || opline->opcode == ZEND_SUB || opline->opcode == ZEND_MUL) {
+		/* the optimizer makes "$local = $a + $b" compute straight into the local */
+		if (opline->result_type != IS_CV || (opline+1)->op1.var != opline->result.var) {
+			return;
+		}
+		fused.opcode = ZEND_ARITH_VERIFIED;
+		zend_vm_set_opcode_handler(&fused);
+		opline->handler = fused.handler;
+		return;
+	}
+	if (opline->op1_type != IS_CV
+	 || opline->result_type != IS_UNUSED
+	 || (opline+1)->op1.var != opline->op1.var) {
+		return;
+	}
+	switch (opline->opcode) {
+		case ZEND_ASSIGN:
+			fused.opcode = ZEND_ASSIGN_VERIFIED;
+			break;
+		case ZEND_ASSIGN_OP:
+			fused.opcode = ZEND_ASSIGN_OP_VERIFIED;
+			break;
+		case ZEND_PRE_INC:
+			fused.opcode = ZEND_PRE_INC_VERIFIED;
+			break;
+		case ZEND_PRE_DEC:
+			fused.opcode = ZEND_PRE_DEC_VERIFIED;
+			break;
+		default:
+			return;
+	}
+	zend_vm_set_opcode_handler(&fused);
+	opline->handler = fused.handler;
+}
+
 ZEND_API void pass_two(zend_op_array *op_array)
 {
 	zend_op *opline, *end;
@@ -1249,6 +1295,9 @@ ZEND_API void pass_two(zend_op_array *op_array)
 			opline->result.var = EX_NUM_TO_VAR(op_array->last_var + opline->result.var);
 		}
 		ZEND_VM_SET_OPCODE_HANDLER(opline);
+		if (opline + 1 < end) {
+			zend_native_fuse_verify_handler(opline);
+		}
 		opline++;
 	}
 

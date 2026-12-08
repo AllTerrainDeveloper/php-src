@@ -209,6 +209,12 @@ typedef struct _zend_oparray_context {
 	bool       in_jmp_frameless_branch;
 	bool       in_finally;
 	bool has_assigned_to_http_response_header;
+	/* Typed locals of the function being compiled: name => MAY_BE_* mask. */
+	HashTable *typed_locals;
+	/* statement lists being compiled, to know where a typed local is certainly initialized */
+	uint32_t   typed_block_next;
+	uint32_t   typed_block_depth;
+	uint32_t   typed_block_stack[32];
 } zend_oparray_context;
 
 /* Class, property and method flags                  class|meth.|prop.|const*/
@@ -413,6 +419,9 @@ typedef struct _zend_oparray_context {
 /*                                                        |     |     |     */
 /* Function forbids dynamic calls                         |     |     |     */
 #define ZEND_ACC2_FORBID_DYN_CALLS       (1 << 0)  /*     |  X  |     |     */
+/*                                                        |     |     |     */
+/* declare(native_execution=1) (proof of concept)         |     |     |     */
+#define ZEND_ACC2_NATIVE_EXECUTION       (1 << 1)  /*     |  X  |     |     */
 
 #define ZEND_ACC_PPP_MASK  (ZEND_ACC_PUBLIC | ZEND_ACC_PROTECTED | ZEND_ACC_PRIVATE)
 #define ZEND_ACC_PPP_SET_MASK  (ZEND_ACC_PUBLIC_SET | ZEND_ACC_PROTECTED_SET | ZEND_ACC_PRIVATE_SET)

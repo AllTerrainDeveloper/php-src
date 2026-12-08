@@ -2894,6 +2894,22 @@ simple_list:
 		case ZEND_AST_YIELD_FROM:
 			PREFIX_OP("yield from ", 85, 86);
 		case ZEND_AST_COALESCE: BINARY_OP(" ?? ", 110, 111, 110);
+		case ZEND_AST_TYPED_LOCAL:
+			zend_ast_export_name(str, ast->child[0], 0, indent);
+			smart_str_appendc(str, ' ');
+			zend_ast_export_ex(str, ast->child[1], 0, indent);
+			smart_str_appends(str, " = ");
+			zend_ast_export_ex(str, ast->child[2], 0, indent);
+			break;
+		case ZEND_AST_TYPED_ARRAY_LOCAL:
+			zend_ast_export_name(str, ast->child[0], 0, indent);
+			smart_str_appendc(str, ' ');
+			zend_ast_export_ex(str, ast->child[1], 0, indent);
+			smart_str_appendc(str, '[');
+			zend_ast_export_ex(str, ast->child[2], 0, indent);
+			smart_str_appends(str, "] = ");
+			zend_ast_export_ex(str, ast->child[3], 0, indent);
+			break;
 		case ZEND_AST_STATIC:
 			smart_str_appends(str, "static $");
 			zend_ast_export_name(str, ast->child[0], 0, indent);

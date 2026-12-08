@@ -333,7 +333,16 @@ END_EXTERN_C()
 #define ZEND_TYPE_ASSERT                    211
 #define ZEND_CALLABLE_CONVERT_PARTIAL       212
 #define ZEND_SEND_PLACEHOLDER               213
+#define ZEND_VERIFY_LOCAL_TYPE              214
+#define ZEND_NATIVE_ARRAY_INIT              215
+#define ZEND_NATIVE_ARRAY_FETCH             216
+#define ZEND_NATIVE_ARRAY_ASSIGN            217
+#define ZEND_ASSIGN_VERIFIED                218
+#define ZEND_PRE_INC_VERIFIED               219
+#define ZEND_PRE_DEC_VERIFIED               220
+#define ZEND_ASSIGN_OP_VERIFIED             221
+#define ZEND_ARITH_VERIFIED                 222
 
-#define ZEND_VM_LAST_OPCODE                 213
+#define ZEND_VM_LAST_OPCODE                 222
 
 #endif

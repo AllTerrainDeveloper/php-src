@@ -514,6 +514,14 @@ statement:
 			{ $$ = zend_ast_create(ZEND_AST_DO_WHILE, $2, $5); }
 	|	T_FOR '(' for_exprs ';' for_cond_exprs ';' for_exprs ')' for_statement
 			{ $$ = zend_ast_create(ZEND_AST_FOR, $3, $5, $7, $9); }
+	|	T_FOR '(' T_STRING T_VARIABLE '=' expr ';' for_cond_exprs ';' for_exprs ')' for_statement
+			{ $$ = zend_ast_create_list(2, ZEND_AST_STMT_LIST,
+				zend_ast_create(ZEND_AST_TYPED_LOCAL, $3, zend_ast_create(ZEND_AST_VAR, $4), $6),
+				zend_ast_create(ZEND_AST_FOR, NULL, $8, $10, $12)); }
+	|	T_STRING T_VARIABLE '=' expr ';'
+			{ $$ = zend_ast_create(ZEND_AST_TYPED_LOCAL, $1, zend_ast_create(ZEND_AST_VAR, $2), $4); }
+	|	T_STRING T_VARIABLE '[' expr ']' '=' expr ';'
+			{ $$ = zend_ast_create(ZEND_AST_TYPED_ARRAY_LOCAL, $1, zend_ast_create(ZEND_AST_VAR, $2), $4, $7); }
 	|	T_SWITCH '(' expr ')' switch_case_list
 			{ $$ = zend_ast_create(ZEND_AST_SWITCH, $3, $5); }
 	|	T_BREAK optional_expr ';'		{ $$ = zend_ast_create(ZEND_AST_BREAK, $2); }

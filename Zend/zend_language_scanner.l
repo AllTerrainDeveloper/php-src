@@ -610,6 +610,12 @@ static zend_op_array *zend_compile_ast_internal(int type)
 	/* Use heap to not waste arena memory */
 	op_array->fn_flags |= ZEND_ACC_HEAP_RT_CACHE;
 
+	/* zend.native_execution=1: native execution mode without touching the source;
+	 * a file can still opt out with declare(native_execution=0). */
+	if (CG(native_execution)) {
+		op_array->fn_flags2 |= ZEND_ACC2_NATIVE_EXECUTION;
+	}
+
 	if (zend_ast_process) {
 		zend_ast_process(CG(ast));
 	}

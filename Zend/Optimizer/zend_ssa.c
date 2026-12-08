@@ -650,6 +650,7 @@ add_op1_def:
 			}
 			break;
 		case ZEND_ASSIGN_STATIC_PROP_OP:
+		case ZEND_NATIVE_ARRAY_ASSIGN:
 			next = opline + 1;
 			if (next->op1_type & (IS_CV|IS_VAR|IS_TMP_VAR)) {
 				ssa_ops[k + 1].op1_use = var[EX_VAR_TO_NUM(next->op1.var)];
@@ -658,6 +659,7 @@ add_op1_def:
 			break;
 		case ZEND_ASSIGN_DIM_OP:
 		case ZEND_ASSIGN_OBJ_OP:
+		case ZEND_NATIVE_ARRAY_INIT:
 			if (opline->op1_type == IS_CV) {
 				ssa_ops[k].op1_def = ssa_vars_count;
 				var[EX_VAR_TO_NUM(opline->op1.var)] = ssa_vars_count;
@@ -732,6 +734,7 @@ add_op1_def:
 			}
 			break;
 		case ZEND_UNSET_CV:
+		case ZEND_VERIFY_LOCAL_TYPE:
 			goto add_op1_def;
 		case ZEND_VERIFY_RETURN_TYPE:
 			if (opline->op1_type & (IS_TMP_VAR|IS_VAR|IS_CV)) {

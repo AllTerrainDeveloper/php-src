@@ -3085,6 +3085,8 @@ static void zend_jit_setup_disasm(void)
 
 	REGISTER_HELPER(zend_jit_array_free);
 	REGISTER_HELPER(zend_jit_undefined_op_helper);
+	REGISTER_HELPER(zend_jit_native_int_overflow_helper);
+	REGISTER_HELPER(zend_jit_native_array_index_helper);
 	REGISTER_HELPER(zend_jit_pre_inc_typed_ref);
 	REGISTER_HELPER(zend_jit_pre_dec_typed_ref);
 	REGISTER_HELPER(zend_jit_post_inc_typed_ref);
@@ -4183,6 +4185,8 @@ static int zend_jit_handler(zend_jit_ctx *jit, const zend_op *opline, int may_th
 		case ZEND_ASSIGN_STATIC_PROP_REF:
 		case ZEND_ASSIGN_OBJ_REF:
 		case ZEND_FRAMELESS_ICALL_3:
+		case ZEND_NATIVE_ARRAY_INIT:
+		case ZEND_NATIVE_ARRAY_ASSIGN:
 			zend_jit_set_last_valid_opline(jit, opline + 2);
 			break;
 		default:
@@ -4753,6 +4757,127 @@ static void jit_observer_fcall_end(zend_jit_ctx *jit, ir_ref rx, ir_ref res_ref)
 	ir_MERGE_WITH_EMPTY_FALSE(has_end_observer);
 }
 
+/* Native execution proof of concept. */
+
+/* A ZEND_VERIFY_LOCAL_TYPE whose operand is already proven to have the declared type. */
+static bool zend_jit_verify_local_type_is_nop(const zend_op *opline, uint32_t op1_info)
+{
+	uint32_t type = op1_info & (MAY_BE_ANY|MAY_BE_UNDEF|MAY_BE_REF|MAY_BE_GUARD);
+
+	return type && !(type & ~opline->extended_value);
+}
+
+/* Function JIT only: int arithmetic stored straight into a typed int local throws on overflow. */
+static bool zend_jit_native_int_overflow(const zend_op *opline)
+{
+	return JIT_G(trigger) != ZEND_JIT_ON_HOT_TRACE && zend_native_int_overflow_throws(opline);
+}
+
+/* Emits the overflow check for "ref" and the cold path that throws the same error
+ * the following ZEND_VERIFY_LOCAL_TYPE would throw. */
+static void zend_jit_native_int_overflow_check(zend_jit_ctx *jit, const zend_op *opline, ir_ref ref)
+{
+	ir_ref if_overflow = ir_IF(ir_OVERFLOW(ref));
+
+	ir_IF_TRUE_cold(if_overflow);
+	jit_SET_EX_OPLINE(jit, opline + 1);
+	ir_CALL(IR_VOID, ir_CONST_FC_FUNC(zend_jit_native_int_overflow_helper));
+	ir_IJMP(jit_STUB_ADDR(jit, jit_stub_exception_handler));
+	ir_IF_FALSE(if_overflow);
+}
+
+/* Native execution proof of concept: typed array element access is compiled inline
+ * when type inference proves the array is initialized, the index is an int and,
+ * for a write, the value has the element type. The index range is checked. */
+static bool zend_jit_native_array_is_inline(const zend_op *opline, uint32_t op1_info, uint32_t op2_info, bool is_write, uint32_t val_info)
+{
+	uint32_t elem = opline->extended_value;
+
+	if ((op1_info & (MAY_BE_ANY|MAY_BE_UNDEF|MAY_BE_REF)) != MAY_BE_STRING
+	 || (op2_info & (MAY_BE_ANY|MAY_BE_UNDEF|MAY_BE_REF)) != MAY_BE_LONG) {
+		return false;
+	}
+	if (is_write) {
+		uint32_t type = val_info & (MAY_BE_ANY|MAY_BE_UNDEF|MAY_BE_REF);
+
+		if (elem == MAY_BE_LONG) {
+			return type == MAY_BE_LONG;
+		} else if (elem == MAY_BE_DOUBLE) {
+			return type == MAY_BE_DOUBLE || type == MAY_BE_LONG;
+		}
+		return type && !(type & ~MAY_BE_BOOL);
+	}
+	return true;
+}
+
+/* Returns the address of the element, after checking the index. */
+static ir_ref zend_jit_native_array_elem(zend_jit_ctx *jit, const zend_op *opline, zend_jit_addr op1_addr, zend_jit_addr op2_addr)
+{
+	bool is_bool = opline->extended_value == MAY_BE_BOOL;
+	ir_ref str = jit_Z_PTR(jit, op1_addr);
+	ir_ref idx = jit_Z_LVAL(jit, op2_addr);
+	ir_ref len = ir_LOAD_L(ir_ADD_OFFSET(str, offsetof(zend_string, len)));
+	ir_ref if_in_range;
+
+	if (!is_bool) {
+		len = ir_SHR_L(len, ir_CONST_LONG(3));
+	}
+	if_in_range = ir_IF(ir_ULT(idx, len));
+	ir_IF_FALSE_cold(if_in_range);
+	jit_SET_EX_OPLINE(jit, opline);
+	ir_CALL_1(IR_VOID, ir_CONST_FC_FUNC(zend_jit_native_array_index_helper), idx);
+	ir_IJMP(jit_STUB_ADDR(jit, jit_stub_exception_handler));
+	ir_IF_TRUE(if_in_range);
+
+	if (!is_bool) {
+		idx = ir_SHL_L(idx, ir_CONST_LONG(3));
+	}
+	return ir_ADD_A(ir_ADD_OFFSET(str, offsetof(zend_string, val)), ir_BITCAST_A(idx));
+}
+
+static int zend_jit_native_array_fetch(zend_jit_ctx *jit, const zend_op *opline, zend_jit_addr op1_addr, zend_jit_addr op2_addr, uint32_t res_info, zend_jit_addr res_addr)
+{
+	ir_ref addr = zend_jit_native_array_elem(jit, opline, op1_addr, op2_addr);
+
+	if (opline->extended_value == MAY_BE_BOOL) {
+		jit_set_Z_TYPE_INFO_ex(jit, res_addr,
+			ir_ADD_U32(ir_ZEXT_U32(ir_LOAD_U8(addr)), ir_CONST_U32(IS_FALSE)));
+		return 1;
+	}
+	if (opline->extended_value == MAY_BE_LONG) {
+		jit_set_Z_LVAL(jit, res_addr, ir_LOAD_L(addr));
+		if (Z_MODE(res_addr) != IS_REG) {
+			jit_set_Z_TYPE_INFO(jit, res_addr, IS_LONG);
+		}
+	} else {
+		jit_set_Z_DVAL(jit, res_addr, ir_LOAD_D(addr));
+		if (Z_MODE(res_addr) != IS_REG) {
+			jit_set_Z_TYPE_INFO(jit, res_addr, IS_DOUBLE);
+		}
+	}
+	return zend_jit_store_var_if_necessary(jit, opline->result.var, res_addr, res_info);
+}
+
+static int zend_jit_native_array_assign(zend_jit_ctx *jit, const zend_op *opline, zend_jit_addr op1_addr, zend_jit_addr op2_addr, uint32_t val_info, zend_jit_addr val_addr)
+{
+	ir_ref addr = zend_jit_native_array_elem(jit, opline, op1_addr, op2_addr);
+
+	if (opline->extended_value == MAY_BE_LONG) {
+		ir_STORE(addr, jit_Z_LVAL(jit, val_addr));
+	} else if (opline->extended_value == MAY_BE_DOUBLE) {
+		if (val_info & MAY_BE_LONG) {
+			ir_STORE(addr, ir_INT2D(jit_Z_LVAL(jit, val_addr)));
+		} else {
+			ir_STORE(addr, jit_Z_DVAL(jit, val_addr));
+		}
+	} else if (Z_MODE(val_addr) == IS_CONST_ZVAL) {
+		ir_STORE(addr, ir_CONST_U8(Z_TYPE_P(Z_ZV(val_addr)) == IS_TRUE));
+	} else {
+		ir_STORE(addr, ir_SUB_U8(jit_Z_TYPE(jit, val_addr), ir_CONST_U8(IS_FALSE)));
+	}
+	return 1;
+}
+
 static int zend_jit_inc_dec(zend_jit_ctx *jit, const zend_op *opline, uint32_t op1_info, zend_jit_addr op1_addr, uint32_t op1_def_info, zend_jit_addr op1_def_addr, uint32_t res_use_info, uint32_t res_info, zend_jit_addr res_addr, int may_overflow, int may_throw)
 {
 	ir_ref if_long = IR_UNUSED;
@@ -4786,6 +4911,10 @@ static int zend_jit_inc_dec(zend_jit_ctx *jit, const zend_op *opline, uint32_t o
 		op1_lval_ref = jit_Z_LVAL(jit, op1_addr);
 	}
 	ref = ir_BINARY_OP_L(op, op1_lval_ref, ir_CONST_LONG(1));
+	if (may_overflow && zend_jit_native_int_overflow(opline)) {
+		zend_jit_native_int_overflow_check(jit, opline, ref);
+		may_overflow = 0;
+	}
 	if (op1_def_info & MAY_BE_LONG) {
 		jit_set_Z_LVAL(jit, op1_def_addr, ref);
 	}
@@ -5105,6 +5234,11 @@ static int zend_jit_math_long_long(zend_jit_ctx   *jit,
 	op1 = jit_Z_LVAL(jit, op1_addr);
 	op2 = (same_ops) ? op1 : jit_Z_LVAL(jit, op2_addr);
 	ref = ir_BINARY_OP_L(op, op1, op2);
+
+	if (may_overflow && zend_jit_native_int_overflow(opline)) {
+		zend_jit_native_int_overflow_check(jit, opline, ref);
+		may_overflow = 0;
+	}
 
 	if (may_overflow) {
 		if (res_info & MAY_BE_GUARD) {
@@ -17890,6 +18024,20 @@ static bool zend_jit_opline_supports_reg(const zend_op_array *op_array, zend_ssa
 			return (op_array->type != ZEND_EVAL_CODE && op_array->function_name);
 		case ZEND_ASSIGN:
 			return (opline->op1_type == IS_CV);
+		case ZEND_VERIFY_LOCAL_TYPE:
+			return !trace && zend_jit_verify_local_type_is_nop(opline, OP1_INFO());
+		case ZEND_NATIVE_ARRAY_FETCH:
+			return !trace && zend_jit_native_array_is_inline(opline, OP1_INFO(), OP2_INFO(), false, 0);
+		case ZEND_NATIVE_ARRAY_ASSIGN:
+			return !trace && zend_jit_native_array_is_inline(opline, OP1_INFO(), OP2_INFO(), true, OP1_DATA_INFO());
+		case ZEND_OP_DATA:
+			/* the value written to a typed array element */
+			if (trace || (opline-1)->opcode != ZEND_NATIVE_ARRAY_ASSIGN) {
+				return false;
+			}
+			opline--;
+			ssa_op--;
+			return zend_jit_native_array_is_inline(opline, OP1_INFO(), OP2_INFO(), true, OP1_DATA_INFO());
 		case ZEND_ASSIGN_OP:
 			if (opline->op1_type != IS_CV || opline->result_type != IS_UNUSED) {
 				return false;

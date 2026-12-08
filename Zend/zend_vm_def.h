@@ -4535,6 +4535,274 @@ ZEND_VM_COLD_CONST_HANDLER(124, ZEND_VERIFY_RETURN_TYPE, CONST|TMP|VAR|UNUSED|CV
 	}
 }
 
+ZEND_VM_HOT_HANDLER(214, ZEND_VERIFY_LOCAL_TYPE, CV, UNUSED, NUM)
+{
+	USE_OPLINE
+	zval *var = EX_VAR(opline->op1.var);
+	uint32_t mask = opline->extended_value;
+
+	ZVAL_DEREF(var);
+	if (EXPECTED((1u << Z_TYPE_P(var)) & mask)) {
+		ZEND_VM_NEXT_OPCODE();
+	}
+	if (mask == MAY_BE_DOUBLE && Z_TYPE_P(var) == IS_LONG) {
+		/* int to float is the one coercion allowed, as for typed parameters */
+		ZVAL_DOUBLE(var, (double) Z_LVAL_P(var));
+		ZEND_VM_NEXT_OPCODE();
+	}
+	SAVE_OPLINE();
+	zend_verify_local_type_error(&EX(func)->op_array, opline, zend_zval_type_name(var));
+	HANDLE_EXCEPTION();
+}
+
+/* Native execution proof of concept: fused forms of a write to a typed local and
+ * the ZEND_VERIFY_LOCAL_TYPE that follows it. The compiler never emits these
+ * opcodes; zend_native_fuse_verify_handler() selects their handlers for the
+ * regular opcode. They do the write, and when the result has the declared type
+ * they skip the check, otherwise they leave it to the following opcode. */
+ZEND_VM_HOT_HANDLER(218, ZEND_ASSIGN_VERIFIED, CV, CONST|TMP|CV)
+{
+	USE_OPLINE
+	zval *value;
+	zval *variable_ptr;
+
+	SAVE_OPLINE();
+	value = GET_OP2_ZVAL_PTR(BP_VAR_R);
+	variable_ptr = EX_VAR(opline->op1.var);
+	value = zend_assign_to_variable(variable_ptr, value, OP2_TYPE, EX_USES_STRICT_TYPES());
+	/* zend_assign_to_variable() always takes care of op2, never free it! */
+	if (EXPECTED((1u << Z_TYPE_P(variable_ptr)) & (opline+1)->extended_value)) {
+		ZEND_VM_NEXT_OPCODE_EX(1, 2);
+	}
+	ZEND_VM_NEXT_OPCODE_CHECK_EXCEPTION();
+}
+
+ZEND_VM_HOT_HANDLER(219, ZEND_PRE_INC_VERIFIED, CV, ANY)
+{
+	USE_OPLINE
+	zval *var_ptr = EX_VAR(opline->op1.var);
+
+	if (EXPECTED(Z_TYPE_P(var_ptr) == IS_LONG)) {
+		fast_long_increment_function(var_ptr);
+		if (EXPECTED(Z_TYPE_P(var_ptr) == IS_LONG) && EXPECTED((opline+1)->extended_value == MAY_BE_LONG)) {
+			ZEND_VM_NEXT_OPCODE_EX(0, 2);
+		}
+		ZEND_VM_NEXT_OPCODE();
+	}
+
+	ZEND_VM_DISPATCH_TO_HELPER(zend_pre_inc_helper);
+}
+
+ZEND_VM_HOT_HANDLER(220, ZEND_PRE_DEC_VERIFIED, CV, ANY)
+{
+	USE_OPLINE
+	zval *var_ptr = EX_VAR(opline->op1.var);
+
+	if (EXPECTED(Z_TYPE_P(var_ptr) == IS_LONG)) {
+		fast_long_decrement_function(var_ptr);
+		if (EXPECTED(Z_TYPE_P(var_ptr) == IS_LONG) && EXPECTED((opline+1)->extended_value == MAY_BE_LONG)) {
+			ZEND_VM_NEXT_OPCODE_EX(0, 2);
+		}
+		ZEND_VM_NEXT_OPCODE();
+	}
+
+	ZEND_VM_DISPATCH_TO_HELPER(zend_pre_dec_helper);
+}
+
+ZEND_VM_HOT_HANDLER(221, ZEND_ASSIGN_OP_VERIFIED, CV, CONST|TMP|CV, OP)
+{
+	USE_OPLINE
+	zval *var_ptr;
+	zval *value;
+
+	value = GET_OP2_ZVAL_PTR_UNDEF(BP_VAR_R);
+	var_ptr = EX_VAR(opline->op1.var);
+	if (EXPECTED(Z_TYPE_P(var_ptr) == IS_LONG) && EXPECTED(Z_TYPE_P(value) == IS_LONG)
+	 && EXPECTED((opline+1)->extended_value == MAY_BE_LONG)) {
+		/* typed int local: the common += and -= without a call */
+		if (opline->extended_value == ZEND_ADD) {
+			fast_long_add_function(var_ptr, var_ptr, value);
+			if (EXPECTED(Z_TYPE_P(var_ptr) == IS_LONG)) {
+				ZEND_VM_NEXT_OPCODE_EX(0, 2);
+			}
+			ZEND_VM_NEXT_OPCODE();
+		} else if (opline->extended_value == ZEND_SUB) {
+			fast_long_sub_function(var_ptr, var_ptr, value);
+			if (EXPECTED(Z_TYPE_P(var_ptr) == IS_LONG)) {
+				ZEND_VM_NEXT_OPCODE_EX(0, 2);
+			}
+			ZEND_VM_NEXT_OPCODE();
+		}
+	}
+
+	SAVE_OPLINE();
+	value = GET_OP2_ZVAL_PTR(BP_VAR_R);
+	var_ptr = GET_OP1_ZVAL_PTR_PTR(BP_VAR_RW);
+
+	do {
+		if (UNEXPECTED(Z_TYPE_P(var_ptr) == IS_REFERENCE)) {
+			zend_reference *ref = Z_REF_P(var_ptr);
+			var_ptr = Z_REFVAL_P(var_ptr);
+			if (UNEXPECTED(ZEND_REF_HAS_TYPE_SOURCES(ref))) {
+				zend_binary_assign_op_typed_ref(ref, value OPLINE_CC EXECUTE_DATA_CC);
+				break;
+			}
+		}
+		zend_binary_op(var_ptr, var_ptr, value OPLINE_CC);
+	} while (0);
+
+	FREE_OP2();
+	if (EXPECTED((1u << Z_TYPE_P(var_ptr)) & (opline+1)->extended_value)) {
+		ZEND_VM_NEXT_OPCODE_EX(1, 2);
+	}
+	ZEND_VM_NEXT_OPCODE_CHECK_EXCEPTION();
+}
+
+/* $local = $a + $b (also - and *) computed straight into a typed local: opline->opcode
+ * is the regular ZEND_ADD, ZEND_SUB or ZEND_MUL. */
+ZEND_VM_HOT_HANDLER(222, ZEND_ARITH_VERIFIED, CONST|TMPVARCV, CONST|TMPVARCV)
+{
+	USE_OPLINE
+	zval *op1, *op2, *result;
+
+	op1 = GET_OP1_ZVAL_PTR_UNDEF(BP_VAR_R);
+	op2 = GET_OP2_ZVAL_PTR_UNDEF(BP_VAR_R);
+	if (EXPECTED(Z_TYPE_INFO_P(op1) == IS_LONG) && EXPECTED(Z_TYPE_INFO_P(op2) == IS_LONG)) {
+		result = EX_VAR(opline->result.var);
+		if (opline->opcode == ZEND_ADD) {
+			fast_long_add_function(result, op1, op2);
+		} else if (opline->opcode == ZEND_SUB) {
+			fast_long_sub_function(result, op1, op2);
+		} else {
+			zend_long overflow;
+
+			ZEND_SIGNED_MULTIPLY_LONG(Z_LVAL_P(op1), Z_LVAL_P(op2), Z_LVAL_P(result), Z_DVAL_P(result), overflow);
+			Z_TYPE_INFO_P(result) = overflow ? IS_DOUBLE : IS_LONG;
+		}
+		if (EXPECTED(Z_TYPE_INFO_P(result) == IS_LONG) && EXPECTED((opline+1)->extended_value == MAY_BE_LONG)) {
+			ZEND_VM_NEXT_OPCODE_EX(0, 2);
+		}
+		ZEND_VM_NEXT_OPCODE();
+	} else if (EXPECTED(Z_TYPE_INFO_P(op1) == IS_DOUBLE) && EXPECTED(Z_TYPE_INFO_P(op2) == IS_DOUBLE)) {
+		double d1 = Z_DVAL_P(op1), d2 = Z_DVAL_P(op2);
+
+		result = EX_VAR(opline->result.var);
+		if (opline->opcode == ZEND_ADD) {
+			ZVAL_DOUBLE(result, d1 + d2);
+		} else if (opline->opcode == ZEND_SUB) {
+			ZVAL_DOUBLE(result, d1 - d2);
+		} else {
+			ZVAL_DOUBLE(result, d1 * d2);
+		}
+		if (EXPECTED((opline+1)->extended_value == MAY_BE_DOUBLE)) {
+			ZEND_VM_NEXT_OPCODE_EX(0, 2);
+		}
+		ZEND_VM_NEXT_OPCODE();
+	}
+
+	if (opline->opcode == ZEND_ADD) {
+		ZEND_VM_DISPATCH_TO_HELPER(zend_add_helper, op_1, op1, op_2, op2);
+	} else if (opline->opcode == ZEND_SUB) {
+		ZEND_VM_DISPATCH_TO_HELPER(zend_sub_helper, op_1, op1, op_2, op2);
+	}
+	ZEND_VM_DISPATCH_TO_HELPER(zend_mul_helper, op_1, op1, op_2, op2);
+}
+
+/* Native execution proof of concept: typed arrays. The elements are stored raw
+ * (8 bytes per int/float, 1 byte per bool) in the buffer of a string that only
+ * these three opcodes can reach. */
+ZEND_VM_HANDLER(215, ZEND_NATIVE_ARRAY_INIT, CV, CONST|TMP|CV, NUM)
+{
+	USE_OPLINE
+	zval *size, *fill;
+
+	SAVE_OPLINE();
+	size = GET_OP2_ZVAL_PTR(BP_VAR_R);
+	fill = get_op_data_zval_ptr_r((opline+1)->op1_type, (opline+1)->op1);
+	zend_native_array_init(&EX(func)->op_array, opline, EX_VAR(opline->op1.var), size, fill);
+	FREE_OP2();
+	FREE_OP((opline+1)->op1_type, (opline+1)->op1.var);
+	ZEND_VM_NEXT_OPCODE_EX(1, 2);
+}
+
+ZEND_VM_HOT_HANDLER(216, ZEND_NATIVE_ARRAY_FETCH, CV, CONST|TMP|CV, NUM)
+{
+	USE_OPLINE
+	zval *var = EX_VAR(opline->op1.var);
+	zval *dim = GET_OP2_ZVAL_PTR_UNDEF(BP_VAR_R);
+
+ZEND_VM_C_LABEL(native_array_fetch_again):
+	if (EXPECTED(Z_TYPE_P(var) == IS_STRING) && EXPECTED(Z_TYPE_P(dim) == IS_LONG)) {
+		zend_string *data = Z_STR_P(var);
+		zend_ulong idx = (zend_ulong) Z_LVAL_P(dim);
+
+		if (opline->extended_value == MAY_BE_BOOL) {
+			if (EXPECTED(idx < ZSTR_LEN(data))) {
+				ZVAL_BOOL(EX_VAR(opline->result.var), ZSTR_VAL(data)[idx]);
+				ZEND_VM_NEXT_OPCODE();
+			}
+		} else if (EXPECTED(idx < (ZSTR_LEN(data) >> 3))) {
+			if (opline->extended_value == MAY_BE_LONG) {
+				ZVAL_LONG(EX_VAR(opline->result.var), ((zend_long*)ZSTR_VAL(data))[idx]);
+			} else {
+				ZVAL_DOUBLE(EX_VAR(opline->result.var), ((double*)ZSTR_VAL(data))[idx]);
+			}
+			ZEND_VM_NEXT_OPCODE();
+		}
+	} else if (Z_TYPE_P(dim) == IS_REFERENCE) {
+		dim = Z_REFVAL_P(dim);
+		ZEND_VM_C_GOTO(native_array_fetch_again);
+	}
+	SAVE_OPLINE();
+	zend_native_array_error(&EX(func)->op_array, opline, var, dim, NULL);
+	ZVAL_UNDEF(EX_VAR(opline->result.var));
+	FREE_OP2();
+	HANDLE_EXCEPTION();
+}
+
+ZEND_VM_HOT_HANDLER(217, ZEND_NATIVE_ARRAY_ASSIGN, CV, CONST|TMP|CV, NUM)
+{
+	USE_OPLINE
+	zval *var = EX_VAR(opline->op1.var);
+	zval *dim, *value;
+
+	SAVE_OPLINE();
+	dim = GET_OP2_ZVAL_PTR_UNDEF(BP_VAR_R);
+	value = get_op_data_zval_ptr_r((opline+1)->op1_type, (opline+1)->op1);
+	ZVAL_DEREF(dim);
+	ZVAL_DEREF(value);
+
+	if (EXPECTED(Z_TYPE_P(var) == IS_STRING) && EXPECTED(Z_TYPE_P(dim) == IS_LONG)) {
+		zend_string *data = Z_STR_P(var);
+		zend_ulong idx = (zend_ulong) Z_LVAL_P(dim);
+
+		if (opline->extended_value == MAY_BE_BOOL) {
+			if (EXPECTED(idx < ZSTR_LEN(data)) && EXPECTED(Z_TYPE_P(value) == IS_TRUE || Z_TYPE_P(value) == IS_FALSE)) {
+				ZSTR_VAL(data)[idx] = Z_TYPE_P(value) == IS_TRUE;
+				ZEND_VM_NEXT_OPCODE_EX(0, 2);
+			}
+		} else if (EXPECTED(idx < (ZSTR_LEN(data) >> 3))) {
+			if (opline->extended_value == MAY_BE_LONG) {
+				if (EXPECTED(Z_TYPE_P(value) == IS_LONG)) {
+					((zend_long*)ZSTR_VAL(data))[idx] = Z_LVAL_P(value);
+					ZEND_VM_NEXT_OPCODE_EX(0, 2);
+				}
+			} else if (EXPECTED(Z_TYPE_P(value) == IS_DOUBLE)) {
+				((double*)ZSTR_VAL(data))[idx] = Z_DVAL_P(value);
+				ZEND_VM_NEXT_OPCODE_EX(0, 2);
+			} else if (Z_TYPE_P(value) == IS_LONG) {
+				/* int to float is the one coercion allowed, as for typed locals */
+				((double*)ZSTR_VAL(data))[idx] = (double) Z_LVAL_P(value);
+				ZEND_VM_NEXT_OPCODE_EX(0, 2);
+			}
+		}
+	}
+	zend_native_array_error(&EX(func)->op_array, opline, var, dim, value);
+	FREE_OP2();
+	FREE_OP((opline+1)->op1_type, (opline+1)->op1.var);
+	HANDLE_EXCEPTION();
+}
+
 ZEND_VM_COLD_HANDLER(201, ZEND_VERIFY_NEVER_TYPE, UNUSED, UNUSED)
 {
 	SAVE_OPLINE();

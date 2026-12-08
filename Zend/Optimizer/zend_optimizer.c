@@ -368,6 +368,9 @@ bool zend_optimizer_update_op1_const(zend_op_array *op_array,
 			opline->opcode = ZEND_IS_IDENTICAL;
 			opline->op1.constant = zend_optimizer_add_literal(op_array, val);
 			break;
+		case ZEND_VERIFY_LOCAL_TYPE:
+			/* Operates on the CV slot itself. */
+			return false;
 		case ZEND_VERIFY_RETURN_TYPE:
 			/* This would require a non-local change.
 			 * zend_optimizer_replace_by_const() supports this. */
@@ -1319,6 +1322,9 @@ static void zend_redo_pass_two(zend_op_array *op_array)
 				break;
 		}
 		ZEND_VM_SET_OPCODE_HANDLER(opline);
+		if (opline + 1 < end) {
+			zend_native_fuse_verify_handler(opline);
+		}
 		opline++;
 	}
 
@@ -1461,6 +1467,10 @@ static void zend_redo_pass_two_ex(zend_op_array *op_array, const zend_ssa *ssa)
 		}
 #endif
 		zend_vm_set_opcode_handler_ex(opline, op1_info, op2_info, res_info);
+		if (opline + 1 < end) {
+			/* one dispatch less is worth more than a type-specialized handler */
+			zend_native_fuse_verify_handler(opline);
+		}
 		opline++;
 	}
 

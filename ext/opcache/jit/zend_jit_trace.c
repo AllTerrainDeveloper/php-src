@@ -625,6 +625,8 @@ static zend_always_inline int zend_jit_trace_op_len(const zend_op *opline)
 		case ZEND_ASSIGN_OBJ_REF:
 		case ZEND_ASSIGN_STATIC_PROP_REF:
 		case ZEND_FRAMELESS_ICALL_3:
+		case ZEND_NATIVE_ARRAY_INIT:
+		case ZEND_NATIVE_ARRAY_ASSIGN:
 			return 2; /* OP_DATA */
 		case ZEND_RECV_INIT:
 			len = 1;
@@ -3120,6 +3122,8 @@ static zend_jit_reg_var* zend_jit_trace_allocate_registers(zend_jit_trace_rec *t
 				case ZEND_ASSIGN_OBJ_REF:
 				case ZEND_ASSIGN_STATIC_PROP_REF:
 				case ZEND_FRAMELESS_ICALL_3:
+				case ZEND_NATIVE_ARRAY_INIT:
+				case ZEND_NATIVE_ARRAY_ASSIGN:
 					/* OP_DATA */
 					ssa_op++;
 					opline++;
@@ -6868,6 +6872,8 @@ done:
 					case ZEND_ASSIGN_STATIC_PROP_OP:
 					case ZEND_ASSIGN_OBJ_REF:
 					case ZEND_ASSIGN_STATIC_PROP_REF:
+					case ZEND_NATIVE_ARRAY_INIT:
+					case ZEND_NATIVE_ARRAY_ASSIGN:
 						/* OP_DATA */
 						ssa_op++;
 						opline++;

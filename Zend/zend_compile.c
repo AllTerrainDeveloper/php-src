@@ -327,6 +327,9 @@ void zend_oparray_context_begin(zend_oparray_context *prev_context, zend_op_arra
 	CG(context).current_brk_cont = -1;
 	CG(context).last_brk_cont = 0;
 	CG(context).has_assigned_to_http_response_header = false;
+	CG(context).typed_locals = NULL;
+	CG(context).typed_block_next = 0;
+	CG(context).typed_block_depth = 0;
 	CG(context).brk_cont_array = NULL;
 	CG(context).labels = NULL;
 	CG(context).in_jmp_frameless_branch = false;
@@ -346,6 +349,11 @@ void zend_oparray_context_end(const zend_oparray_context *prev_context) /* {{{ *
 		zend_hash_destroy(CG(context).labels);
 		FREE_HASHTABLE(CG(context).labels);
 		CG(context).labels = NULL;
+	}
+	if (CG(context).typed_locals) {
+		zend_hash_destroy(CG(context).typed_locals);
+		FREE_HASHTABLE(CG(context).typed_locals);
+		CG(context).typed_locals = NULL;
 	}
 	CG(context) = *prev_context;
 }
@@ -531,10 +539,36 @@ static zend_always_inline uint32_t get_temporary_variable(void) /* {{{ */
 }
 /* }}} */
 
+/* Native execution proof of concept: typed_locals maps a variable name to its
+ * type mask; typed arrays (raw element storage) carry this flag as well. */
+#define ZEND_TYPED_LOCAL_ARRAY (1u << 30)
+
+/* Set while compiling one of the few operations allowed on a typed array. */
+static bool zend_typed_array_access = false;
+
+/* The statement being compiled is a direct child of the innermost statement list. */
+static bool zend_typed_stmt_direct = false;
+/* Decision taken by a typed local declaration for the assignment it compiles. */
+static int zend_typed_decl_proven = -1;
+
+#define ZEND_TYPED_LOCAL_MASK(zv)  ((uint32_t) Z_LVAL_P(zv))
+#define ZEND_TYPED_LOCAL_BLOCK(zv) ((uint32_t) ((zend_ulong) Z_LVAL_P(zv) >> 32))
+
 static uint32_t lookup_cv(zend_string *name) /* {{{ */{
 	zend_op_array *op_array = CG(active_op_array);
 	int i = 0;
 	zend_ulong hash_value = zend_string_hash_val(name);
+
+	if (UNEXPECTED(CG(context).typed_locals) && !zend_typed_array_access) {
+		/* The raw storage must not escape: only $a[i] reads and $a[i] = v writes
+		 * are compiled for a typed array. */
+		zval *mask = zend_hash_find(CG(context).typed_locals, name);
+		if (mask && (Z_LVAL_P(mask) & ZEND_TYPED_LOCAL_ARRAY)) {
+			zend_error_noreturn(E_COMPILE_ERROR,
+				"Typed array $%s can only be used as $%s[index] or $%s[index] = value",
+				ZSTR_VAL(name), ZSTR_VAL(name), ZSTR_VAL(name));
+		}
+	}
 
 	while (i < op_array->last_var) {
 		if (ZSTR_H(op_array->vars[i]) == hash_value
@@ -782,6 +816,7 @@ static void zend_do_free(znode *op1) /* {{{ */
 		zend_op *opline = &CG(active_op_array)->opcodes[CG(active_op_array)->last-1];
 
 		while (opline->opcode == ZEND_END_SILENCE ||
+		       opline->opcode == ZEND_VERIFY_LOCAL_TYPE ||
 		       opline->opcode == ZEND_OP_DATA) {
 			opline--;
 		}
@@ -3100,6 +3135,37 @@ static inline void zend_emit_assign_znode(zend_ast *var_ast, const znode *value_
 }
 /* }}} */
 
+/* Element type mask if var_ast names a typed array local, else 0. */
+static uint32_t zend_typed_array_lookup(const zend_ast *var_ast) /* {{{ */
+{
+	if (!CG(context).typed_locals
+	 || var_ast->kind != ZEND_AST_VAR
+	 || var_ast->child[0]->kind != ZEND_AST_ZVAL) {
+		return 0;
+	}
+
+	zval *name = zend_ast_get_zval(var_ast->child[0]);
+	if (Z_TYPE_P(name) != IS_STRING) {
+		return 0;
+	}
+
+	zval *mask = zend_hash_find(CG(context).typed_locals, Z_STR_P(name));
+	if (!mask || !(Z_LVAL_P(mask) & ZEND_TYPED_LOCAL_ARRAY)) {
+		return 0;
+	}
+	return (uint32_t) Z_LVAL_P(mask) & ~ZEND_TYPED_LOCAL_ARRAY;
+}
+/* }}} */
+
+static void zend_typed_array_cv(znode *node, const zend_ast *var_ast) /* {{{ */
+{
+	zend_typed_array_access = true;
+	node->op_type = IS_CV;
+	node->u.op.var = lookup_cv(zend_ast_get_str(var_ast->child[0]));
+	zend_typed_array_access = false;
+}
+/* }}} */
+
 static zend_op *zend_delayed_compile_dim(znode *result, zend_ast *ast, uint32_t type, bool by_ref)
 {
 	zend_ast *var_ast = ast->child[0];
@@ -3107,6 +3173,24 @@ static zend_op *zend_delayed_compile_dim(znode *result, zend_ast *ast, uint32_t 
 	zend_op *opline;
 
 	znode var_node, dim_node;
+
+	uint32_t typed_array_elem = zend_typed_array_lookup(var_ast);
+	if (typed_array_elem) {
+		if (type != BP_VAR_R || by_ref || dim_ast == NULL) {
+			zend_error_noreturn(E_COMPILE_ERROR,
+				"Typed array $%s can only be used as $%s[index] or $%s[index] = value",
+				ZSTR_VAL(zend_ast_get_str(var_ast->child[0])),
+				ZSTR_VAL(zend_ast_get_str(var_ast->child[0])),
+				ZSTR_VAL(zend_ast_get_str(var_ast->child[0])));
+		}
+		zend_typed_array_cv(&var_node, var_ast);
+		zend_compile_expr(&dim_node, dim_ast);
+		opline = zend_delayed_emit_op(result, ZEND_NATIVE_ARRAY_FETCH, &var_node, &dim_node);
+		opline->extended_value = typed_array_elem;
+		opline->result_type = IS_TMP_VAR;
+		result->op_type = IS_TMP_VAR;
+		return opline;
+	}
 
 	if (is_globals_fetch(var_ast)) {
 		if (dim_ast == NULL) {
@@ -3579,6 +3663,354 @@ static bool zend_try_compile_list_assign_from_array(zend_ast *var_ast, zend_ast 
 }
 /* }}} */
 
+/* Native execution proof of concept: after every direct write to a typed local,
+ * emit an opcode that checks (and for float, coerces) the stored value. Type
+ * inference narrows the variable to the declared type after this opcode. The
+ * opcode is not emitted when the compiler itself can prove the type (proven). */
+static void zend_emit_typed_local_verify(const zend_ast *var_ast, const zend_op *opline, bool proven) /* {{{ */
+{
+	if (proven
+	 || !CG(context).typed_locals
+	 || opline->op1_type != IS_CV
+	 || var_ast->kind != ZEND_AST_VAR
+	 || var_ast->child[0]->kind != ZEND_AST_ZVAL) {
+		return;
+	}
+
+	zval *name = zend_ast_get_zval(var_ast->child[0]);
+	if (Z_TYPE_P(name) != IS_STRING) {
+		return;
+	}
+
+	zval *mask = zend_hash_find(CG(context).typed_locals, Z_STR_P(name));
+	if (!mask) {
+		return;
+	}
+
+	znode var_node;
+	var_node.op_type = IS_CV;
+	var_node.u.op.var = opline->op1.var;
+	zend_op *verify = zend_emit_op(NULL, ZEND_VERIFY_LOCAL_TYPE, &var_node, NULL);
+	verify->extended_value = ZEND_TYPED_LOCAL_MASK(mask);
+}
+/* }}} */
+
+/* Declared type of a scalar typed local, or 0. With need_init the variable must
+ * also be certainly initialized here: its declaration is a direct statement of a
+ * statement list that is still being compiled, so every path to this point ran
+ * it (functions with typed locals have no goto labels and no try blocks). */
+static uint32_t zend_typed_local_type(const zend_ast *var_ast, bool need_init) /* {{{ */
+{
+	if (!CG(context).typed_locals
+	 || var_ast->kind != ZEND_AST_VAR
+	 || var_ast->child[0]->kind != ZEND_AST_ZVAL) {
+		return 0;
+	}
+
+	zval *name = zend_ast_get_zval(var_ast->child[0]);
+	if (Z_TYPE_P(name) != IS_STRING) {
+		return 0;
+	}
+
+	zval *entry = zend_hash_find(CG(context).typed_locals, Z_STR_P(name));
+	if (!entry || (ZEND_TYPED_LOCAL_MASK(entry) & ZEND_TYPED_LOCAL_ARRAY)) {
+		return 0;
+	}
+	if (need_init) {
+		uint32_t block = ZEND_TYPED_LOCAL_BLOCK(entry);
+		uint32_t depth = MIN(CG(context).typed_block_depth,
+			(uint32_t) (sizeof(CG(context).typed_block_stack) / sizeof(uint32_t)));
+		bool open = false;
+
+		for (uint32_t i = 0; block && i < depth; i++) {
+			if (CG(context).typed_block_stack[i] == block) {
+				open = true;
+				break;
+			}
+		}
+		if (!open) {
+			return 0;
+		}
+	}
+	return ZEND_TYPED_LOCAL_MASK(entry);
+}
+/* }}} */
+
+/* The type an expression certainly evaluates to (MAY_BE_LONG, MAY_BE_DOUBLE or
+ * MAY_BE_BOOL), or 0 when the compiler cannot tell. Deliberately small: literals,
+ * typed locals, typed array elements, casts, comparisons and the arithmetic whose
+ * result type does not depend on the values (int +,-,* may overflow to float). */
+static uint32_t zend_typed_static_type(zend_ast *ast) /* {{{ */
+{
+	uint32_t t1, t2;
+
+	if (!ast) {
+		return 0;
+	}
+	switch (ast->kind) {
+		case ZEND_AST_ZVAL:
+			switch (Z_TYPE_P(zend_ast_get_zval(ast))) {
+				case IS_LONG:
+					return MAY_BE_LONG;
+				case IS_DOUBLE:
+					return MAY_BE_DOUBLE;
+				case IS_TRUE:
+				case IS_FALSE:
+					return MAY_BE_BOOL;
+				default:
+					return 0;
+			}
+		case ZEND_AST_VAR:
+			return zend_typed_local_type(ast, /* need_init */ true);
+		case ZEND_AST_DIM:
+			return ast->child[1] ? zend_typed_array_lookup(ast->child[0]) : 0;
+		case ZEND_AST_CAST:
+			switch (ast->attr) {
+				case IS_LONG:
+					return MAY_BE_LONG;
+				case IS_DOUBLE:
+					return MAY_BE_DOUBLE;
+				case _IS_BOOL:
+					return MAY_BE_BOOL;
+				default:
+					return 0;
+			}
+		case ZEND_AST_GREATER:
+		case ZEND_AST_GREATER_EQUAL:
+		case ZEND_AST_AND:
+		case ZEND_AST_OR:
+		case ZEND_AST_ISSET:
+		case ZEND_AST_EMPTY:
+			return MAY_BE_BOOL;
+		case ZEND_AST_UNARY_OP:
+			return ast->attr == ZEND_BOOL_NOT ? MAY_BE_BOOL : 0;
+		case ZEND_AST_UNARY_PLUS:
+		case ZEND_AST_UNARY_MINUS:
+			return zend_typed_static_type(ast->child[0]) == MAY_BE_DOUBLE ? MAY_BE_DOUBLE : 0;
+		case ZEND_AST_CONDITIONAL:
+			if (!ast->child[1]) {
+				return 0;
+			}
+			t1 = zend_typed_static_type(ast->child[1]);
+			return t1 == zend_typed_static_type(ast->child[2]) ? t1 : 0;
+		case ZEND_AST_BINARY_OP:
+			switch (ast->attr) {
+				case ZEND_IS_EQUAL:
+				case ZEND_IS_NOT_EQUAL:
+				case ZEND_IS_IDENTICAL:
+				case ZEND_IS_NOT_IDENTICAL:
+				case ZEND_IS_SMALLER:
+				case ZEND_IS_SMALLER_OR_EQUAL:
+				case ZEND_BOOL_XOR:
+					return MAY_BE_BOOL;
+				case ZEND_SPACESHIP:
+					return MAY_BE_LONG;
+			}
+			t1 = zend_typed_static_type(ast->child[0]);
+			t2 = zend_typed_static_type(ast->child[1]);
+			switch (ast->attr) {
+				case ZEND_ADD:
+				case ZEND_SUB:
+				case ZEND_MUL:
+				case ZEND_DIV:
+					/* a float operand makes the result float (or the division throws) */
+					if ((t1 == MAY_BE_DOUBLE && (t2 == MAY_BE_DOUBLE || t2 == MAY_BE_LONG))
+					 || (t1 == MAY_BE_LONG && t2 == MAY_BE_DOUBLE)) {
+						return MAY_BE_DOUBLE;
+					}
+					return 0;
+				case ZEND_MOD:
+				case ZEND_BW_OR:
+				case ZEND_BW_AND:
+				case ZEND_BW_XOR:
+				case ZEND_SL:
+				case ZEND_SR:
+					return (t1 == MAY_BE_LONG && t2 == MAY_BE_LONG) ? MAY_BE_LONG : 0;
+			}
+			return 0;
+		default:
+			return 0;
+	}
+}
+/* }}} */
+
+/* Whether "expr" assigned to a local of the declared type needs no run-time
+ * check. An int literal given to a float local is converted right here. */
+static bool zend_typed_expr_proven(uint32_t declared, zend_ast **expr_ptr) /* {{{ */
+{
+	zend_eval_const_expr(expr_ptr);
+
+	zend_ast *expr = *expr_ptr;
+	if (declared == MAY_BE_DOUBLE && expr->kind == ZEND_AST_ZVAL && Z_TYPE_P(zend_ast_get_zval(expr)) == IS_LONG) {
+		zval *zv = zend_ast_get_zval(expr);
+		ZVAL_DOUBLE(zv, (double) Z_LVAL_P(zv));
+		return true;
+	}
+	return zend_typed_static_type(expr) == declared;
+}
+/* }}} */
+
+/* $var = expr */
+static bool zend_typed_local_assign_proven(const zend_ast *var_ast, zend_ast **expr_ptr) /* {{{ */
+{
+	uint32_t declared = zend_typed_local_type(var_ast, /* need_init */ false);
+
+	return declared && zend_typed_expr_proven(declared, expr_ptr);
+}
+/* }}} */
+
+/* $var op= expr: the variable keeps its type when the operator cannot change it. */
+static bool zend_typed_local_compound_proven(const zend_ast *var_ast, uint32_t opcode, zend_ast *expr_ast) /* {{{ */
+{
+	uint32_t declared = zend_typed_local_type(var_ast, /* need_init */ true);
+	uint32_t type;
+
+	if (!declared) {
+		return false;
+	}
+	type = zend_typed_static_type(expr_ast);
+	switch (opcode) {
+		case ZEND_ADD:
+		case ZEND_SUB:
+		case ZEND_MUL:
+		case ZEND_DIV:
+			return declared == MAY_BE_DOUBLE && (type == MAY_BE_DOUBLE || type == MAY_BE_LONG);
+		case ZEND_MOD:
+		case ZEND_BW_OR:
+		case ZEND_BW_AND:
+		case ZEND_BW_XOR:
+		case ZEND_SL:
+		case ZEND_SR:
+			return declared == MAY_BE_LONG && type == MAY_BE_LONG;
+		default:
+			return false;
+	}
+}
+/* }}} */
+
+/* $var++ / $var--: a float stays a float, an int may overflow to float. */
+static bool zend_typed_local_incdec_proven(const zend_ast *var_ast) /* {{{ */
+{
+	return zend_typed_local_type(var_ast, /* need_init */ true) == MAY_BE_DOUBLE;
+}
+/* }}} */
+
+/* Validates and registers the declaration of a typed local (scalar or array). */
+static uint32_t zend_declare_typed_local(zend_ast *ast, uint32_t flags) /* {{{ */
+{
+	/* Only a declaration that is a direct statement of a statement list is known
+	 * to have run for everything that follows it in that list. */
+	uint32_t block = 0;
+	if (zend_typed_stmt_direct
+	 && CG(context).typed_block_depth > 0
+	 && CG(context).typed_block_depth <= sizeof(CG(context).typed_block_stack) / sizeof(uint32_t)) {
+		block = CG(context).typed_block_stack[CG(context).typed_block_depth - 1];
+	}
+	zend_typed_stmt_direct = false;
+
+	zend_string *type_name = zend_ast_get_str(ast->child[0]);
+	zend_string *var_name = zend_ast_get_str(ast->child[1]->child[0]);
+	zend_op_array *op_array = CG(active_op_array);
+	uint32_t mask;
+
+	if (!(op_array->fn_flags2 & ZEND_ACC2_NATIVE_EXECUTION)) {
+		zend_error_noreturn(E_COMPILE_ERROR,
+			"Typed local variables require declare(native_execution=1)");
+	}
+	if (!op_array->function_name) {
+		zend_error_noreturn(E_COMPILE_ERROR,
+			"Typed local variables can only be declared inside functions");
+	}
+	if (CG(context).labels) {
+		zend_error_noreturn(E_COMPILE_ERROR,
+			"Typed local variables cannot be used in a function that contains goto labels");
+	}
+
+	if (zend_string_equals_literal_ci(type_name, "int")) {
+		mask = MAY_BE_LONG;
+	} else if (zend_string_equals_literal_ci(type_name, "float")) {
+		mask = MAY_BE_DOUBLE;
+	} else if (zend_string_equals_literal_ci(type_name, "bool")) {
+		mask = MAY_BE_BOOL;
+	} else {
+		zend_error_noreturn(E_COMPILE_ERROR,
+			"Typed local variables only support int, float and bool, %s given", ZSTR_VAL(type_name));
+	}
+	mask |= flags;
+
+	if (zend_string_equals(var_name, ZSTR_KNOWN(ZEND_STR_THIS)) || zend_is_auto_global(var_name)) {
+		zend_error_noreturn(E_COMPILE_ERROR, "Cannot declare $%s as a typed local variable", ZSTR_VAL(var_name));
+	}
+
+	zval *existing = CG(context).typed_locals
+		? zend_hash_find(CG(context).typed_locals, var_name) : NULL;
+	if (existing) {
+		if (ZEND_TYPED_LOCAL_MASK(existing) != mask) {
+			zend_error_noreturn(E_COMPILE_ERROR,
+				"Cannot redeclare typed local variable $%s with a different type", ZSTR_VAL(var_name));
+		}
+		/* keep the earlier declaration while its statement list is still open */
+		if (!(mask & ZEND_TYPED_LOCAL_ARRAY)
+		 && !zend_typed_local_type(ast->child[1], /* need_init */ true)) {
+			ZVAL_LONG(existing, (zend_long) (((zend_ulong) block << 32) | mask));
+		}
+	} else {
+		for (uint32_t i = 0; i < op_array->last_var; i++) {
+			if (zend_string_equals(op_array->vars[i], var_name)) {
+				zend_error_noreturn(E_COMPILE_ERROR,
+					"Typed local variable $%s must be declared before its first use", ZSTR_VAL(var_name));
+			}
+		}
+		if (!CG(context).typed_locals) {
+			ALLOC_HASHTABLE(CG(context).typed_locals);
+			zend_hash_init(CG(context).typed_locals, 8, NULL, NULL, 0);
+		}
+		zval zv;
+		ZVAL_LONG(&zv, (zend_long) (((zend_ulong) block << 32) | mask));
+		zend_hash_add_new(CG(context).typed_locals, var_name, &zv);
+	}
+	return mask;
+}
+/* }}} */
+
+static void zend_compile_typed_local(zend_ast *ast) /* {{{ */
+{
+	/* Decide before the variable is registered: the initializer cannot rely on
+	 * the variable it initializes. */
+	zend_eval_const_expr(&ast->child[2]);
+	uint32_t expr_type = zend_typed_static_type(ast->child[2]);
+	uint32_t mask = zend_declare_typed_local(ast, 0);
+	bool proven = expr_type == mask;
+	if (!proven && mask == MAY_BE_DOUBLE && ast->child[2]->kind == ZEND_AST_ZVAL) {
+		proven = zend_typed_expr_proven(mask, &ast->child[2]);
+	}
+
+	znode result;
+	zend_ast *assign_ast = zend_ast_create(ZEND_AST_ASSIGN, ast->child[1], ast->child[2]);
+	zend_typed_decl_proven = proven;
+	zend_compile_expr(&result, assign_ast);
+	zend_typed_decl_proven = -1;
+	zend_do_free(&result);
+}
+/* }}} */
+
+/* int $a[size] = fill; a fixed-length array of raw ints, floats or bools. */
+static void zend_compile_typed_array_local(zend_ast *ast) /* {{{ */
+{
+	znode var_node, size_node, fill_node;
+	zend_op *opline;
+
+	zend_declare_typed_local(ast, ZEND_TYPED_LOCAL_ARRAY);
+
+	zend_compile_expr(&size_node, ast->child[2]);
+	zend_compile_expr(&fill_node, ast->child[3]);
+	zend_typed_array_cv(&var_node, ast->child[1]);
+	opline = zend_emit_op(NULL, ZEND_NATIVE_ARRAY_INIT, &var_node, &size_node);
+	opline->extended_value = zend_typed_array_lookup(ast->child[1]);
+	zend_emit_op_data(&fill_node);
+}
+/* }}} */
+
 static void zend_compile_assign(znode *result, zend_ast *ast, bool stmt, uint32_t type) /* {{{ */
 {
 	zend_ast *var_ast = ast->child[0];
@@ -3593,17 +4025,54 @@ static void zend_compile_assign(znode *result, zend_ast *ast, bool stmt, uint32_
 
 	zend_ensure_writable_variable(var_ast);
 
+	if (var_ast->kind == ZEND_AST_DIM) {
+		uint32_t typed_array_elem = zend_typed_array_lookup(var_ast->child[0]);
+		if (typed_array_elem) {
+			znode dim_node;
+			zend_string *name = zend_ast_get_str(var_ast->child[0]->child[0]);
+
+			if (!stmt) {
+				zend_error_noreturn(E_COMPILE_ERROR,
+					"Assignment to an element of typed array $%s cannot be used as an expression", ZSTR_VAL(name));
+			}
+			if (var_ast->child[1] == NULL) {
+				zend_error_noreturn(E_COMPILE_ERROR,
+					"Cannot append to typed array $%s, its length is fixed", ZSTR_VAL(name));
+			}
+			zend_typed_array_cv(&var_node, var_ast->child[0]);
+			zend_compile_expr(&dim_node, var_ast->child[1]);
+			zend_compile_expr(&expr_node, expr_ast);
+			opline = zend_emit_op(NULL, ZEND_NATIVE_ARRAY_ASSIGN, &var_node, &dim_node);
+			opline->extended_value = typed_array_elem;
+			zend_emit_op_data(&expr_node);
+			result->op_type = IS_UNUSED;
+			return;
+		}
+	}
+
 	/* Treat $GLOBALS['x'] assignment like assignment to variable. */
 	zend_ast_kind kind = is_global_var_fetch(var_ast) ? ZEND_AST_VAR : var_ast->kind;
 	switch (kind) {
-		case ZEND_AST_VAR:
+		case ZEND_AST_VAR: {
+			bool typed_proven = false;
+			if (CG(context).typed_locals) {
+				if (zend_typed_decl_proven >= 0) {
+					typed_proven = zend_typed_decl_proven;
+					zend_typed_decl_proven = -1;
+				} else {
+					typed_proven = zend_typed_local_assign_proven(var_ast, &ast->child[1]);
+				}
+				expr_ast = ast->child[1];
+			}
 			offset = zend_delayed_compile_begin();
 			zend_delayed_compile_var(&var_node, var_ast, BP_VAR_W, false);
 			zend_compile_expr(&expr_node, expr_ast);
 			zend_delayed_compile_end(offset);
 			CG(zend_lineno) = zend_ast_get_lineno(var_ast);
-			zend_emit_op_tmp(result, ZEND_ASSIGN, &var_node, &expr_node);
+			opline = zend_emit_op_tmp(result, ZEND_ASSIGN, &var_node, &expr_node);
+			zend_emit_typed_local_verify(var_ast, opline, typed_proven);
 			return;
+		}
 		case ZEND_AST_STATIC_PROP:
 			offset = zend_delayed_compile_begin();
 			zend_delayed_compile_var(result, var_ast, BP_VAR_W, false);
@@ -3789,6 +4258,8 @@ static void zend_compile_compound_assign(znode *result, zend_ast *ast) /* {{{ */
 			zend_delayed_compile_end(offset);
 			opline = zend_emit_op_tmp(result, ZEND_ASSIGN_OP, &var_node, &expr_node);
 			opline->extended_value = opcode;
+			zend_emit_typed_local_verify(var_ast, opline,
+				zend_typed_local_compound_proven(var_ast, opcode, expr_ast));
 			return;
 		case ZEND_AST_STATIC_PROP:
 			offset = zend_delayed_compile_begin();
@@ -6596,6 +7067,11 @@ static void zend_compile_label(const zend_ast *ast) /* {{{ */
 	zend_string *label = zend_ast_get_str(ast->child[0]);
 	zend_label dest;
 
+	if (CG(context).typed_locals) {
+		zend_error_noreturn(E_COMPILE_ERROR,
+			"Typed local variables cannot be used in a function that contains goto labels");
+	}
+
 	if (!CG(context).labels) {
 		ALLOC_HASHTABLE(CG(context).labels);
 		zend_hash_init(CG(context).labels, 8, NULL, label_ptr_dtor, 0);
@@ -7748,6 +8224,32 @@ static void zend_compile_declare(const zend_ast *ast) /* {{{ */
 				CG(active_op_array)->fn_flags |= ZEND_ACC_STRICT_TYPES;
 			}
 
+		} else if (zend_string_equals_literal_ci(name, "native_execution")) {
+			zval value_zv;
+
+			if (FAILURE == zend_is_first_statement(ast, /* allow_nop */ true)) {
+				zend_error_noreturn(E_COMPILE_ERROR, "native_execution declaration must be "
+					"the very first statement in the script");
+			}
+
+			if (ast->child[1] != NULL) {
+				zend_error_noreturn(E_COMPILE_ERROR, "native_execution declaration must not "
+					"use block mode");
+			}
+
+			zend_const_expr_to_zval(&value_zv, value_ast_ptr, /* allow_dynamic */ false);
+
+			if (Z_TYPE(value_zv) != IS_LONG || (Z_LVAL(value_zv) != 0 && Z_LVAL(value_zv) != 1)) {
+				zend_error_noreturn(E_COMPILE_ERROR, "native_execution declaration must have 0 or 1 as its value");
+			}
+
+			if (Z_LVAL(value_zv) == 1) {
+				CG(active_op_array)->fn_flags2 |= ZEND_ACC2_NATIVE_EXECUTION;
+			} else {
+				/* opts a file out of zend.native_execution=1 */
+				CG(active_op_array)->fn_flags2 &= ~ZEND_ACC2_NATIVE_EXECUTION;
+			}
+
 		} else {
 			zend_error(E_COMPILE_WARNING, "Unsupported declare '%pS'", name);
 		}
@@ -7765,9 +8267,21 @@ static void zend_compile_stmt_list(zend_ast *ast) /* {{{ */
 {
 	const zend_ast_list *list = zend_ast_get_list(ast);
 	uint32_t i;
-	for (i = 0; i < list->children; ++i) {
-		zend_compile_stmt(list->child[i]);
+	uint32_t depth = CG(context).typed_block_depth;
+
+	/* native execution: remember which statement lists are open (see zend_typed_local_type) */
+	if (depth < sizeof(CG(context).typed_block_stack) / sizeof(uint32_t)) {
+		CG(context).typed_block_stack[depth] = ++CG(context).typed_block_next;
 	}
+	CG(context).typed_block_depth = depth + 1;
+	for (i = 0; i < list->children; ++i) {
+		zend_ast *stmt = list->child[i];
+		zend_typed_stmt_direct = stmt
+			&& (stmt->kind == ZEND_AST_TYPED_LOCAL || stmt->kind == ZEND_AST_TYPED_ARRAY_LOCAL);
+		zend_compile_stmt(stmt);
+	}
+	zend_typed_stmt_direct = false;
+	CG(context).typed_block_depth = depth;
 }
 /* }}} */
 
@@ -9195,6 +9709,7 @@ static zend_op_array *zend_compile_func_decl_ex(
 	}
 
 	op_array->fn_flags |= (orig_op_array->fn_flags & ZEND_ACC_STRICT_TYPES);
+	op_array->fn_flags2 |= (orig_op_array->fn_flags2 & ZEND_ACC2_NATIVE_EXECUTION);
 	op_array->fn_flags |= decl->flags;
 	op_array->line_start = decl->start_lineno;
 	op_array->line_end = decl->end_lineno;
@@ -9374,6 +9889,11 @@ static zend_op_array *zend_compile_func_decl_ex(
 
 	zend_do_extended_stmt(NULL);
 	zend_emit_final_return(false);
+
+	if (CG(context).typed_locals && op_array->last_try_catch) {
+		zend_error_noreturn(E_COMPILE_ERROR,
+			"Typed local variables cannot be used in a function that contains try blocks");
+	}
 
 	pass_two(CG(active_op_array));
 	zend_oparray_context_end(&orig_oparray_context);
@@ -11224,8 +11744,9 @@ static void zend_compile_post_incdec(znode *result, const zend_ast *ast) /* {{{ 
 		if (opline && opline->opcode == ZEND_FETCH_DIM_RW) {
 			opline->extended_value = ZEND_FETCH_DIM_INCDEC;
 		}
-		zend_emit_op_tmp(result, ast->kind == ZEND_AST_POST_INC ? ZEND_POST_INC : ZEND_POST_DEC,
+		opline = zend_emit_op_tmp(result, ast->kind == ZEND_AST_POST_INC ? ZEND_POST_INC : ZEND_POST_DEC,
 			&var_node, NULL);
+		zend_emit_typed_local_verify(var_ast, opline, zend_typed_local_incdec_proven(var_ast));
 	}
 }
 /* }}} */
@@ -11253,8 +11774,9 @@ static void zend_compile_pre_incdec(znode *result, const zend_ast *ast) /* {{{ *
 		if (opline && opline->opcode == ZEND_FETCH_DIM_RW) {
 			opline->extended_value = ZEND_FETCH_DIM_INCDEC;
 		}
-		zend_emit_op_tmp(result, ast->kind == ZEND_AST_PRE_INC ? ZEND_PRE_INC : ZEND_PRE_DEC,
+		opline = zend_emit_op_tmp(result, ast->kind == ZEND_AST_PRE_INC ? ZEND_PRE_INC : ZEND_PRE_DEC,
 			&var_node, NULL);
+		zend_emit_typed_local_verify(var_ast, opline, zend_typed_local_incdec_proven(var_ast));
 	}
 }
 /* }}} */
@@ -12546,6 +13068,12 @@ static void zend_compile_stmt(zend_ast *ast) /* {{{ */
 			break;
 		case ZEND_AST_STATIC:
 			zend_compile_static_var(ast);
+			break;
+		case ZEND_AST_TYPED_LOCAL:
+			zend_compile_typed_local(ast);
+			break;
+		case ZEND_AST_TYPED_ARRAY_LOCAL:
+			zend_compile_typed_array_local(ast);
 			break;
 		case ZEND_AST_UNSET:
 			zend_compile_unset(ast);
